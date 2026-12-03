@@ -1,35 +1,32 @@
 /**
- * Remembers the last count seen for the note the session is bound to;
- * imports nothing from Obsidian.
- *
- * The count is whatever the panel or the status bar last read, so it is only
- * as recent as their last refresh. `recall` gives `null` when neither has
- * shown that note since the session bound to it.
+ * @file Remembers the latest figures read for the session's note, so that they
+ * are still known when the note can no longer be read. Imports nothing from
+ * Obsidian.
  */
 
-import type { LastCounts, NoteInfo } from '../types';
+import { isWithin } from '../paths';
+import type { LastCounts, RegionSnapshot } from '../types';
 
 /**
- * Creates an empty record of the session note's last count.
+ * Creates an empty record of one note's latest figures.
  *
- * @param boundPath - Returns the path of the session's note, or `null` when there is none.
- * @returns The record, with `observe` and `recall`.
+ * @returns The record, with `move`, `recall` and `remember`.
  */
-export function createLastCounts(boundPath: () => string | null): LastCounts {
-	let remembered: { path: string; words: number } | null = null;
+export function createLastCounts(): LastCounts {
+	let remembered: { path: string; snapshot: RegionSnapshot } | null = null;
 
-	/** Remembers `note`'s count when it is the session's note. */
-	const observe = (note: NoteInfo | null): NoteInfo | null => {
-		if (note !== null && note.path === boundPath()) {
-			remembered = { path: note.path, words: note.count.words };
+	return {
+		/** Follows the remembered note from `oldPath`, a note or a folder, to `newPath`. */
+		move(oldPath, newPath): void {
+			if (remembered !== null && isWithin(remembered.path, oldPath)) {
+				remembered = { ...remembered, path: newPath + remembered.path.slice(oldPath.length) };
+			}
+		},
+		/** Gives the figures when they belong to `path`. */
+		recall: (path) => remembered !== null && remembered.path === path ? remembered.snapshot : null,
+		/** Replaces what is remembered. */
+		remember(path, snapshot): void {
+			remembered = { path, snapshot };
 		}
-		return note;
 	};
-
-	/** Gives the remembered count when it belongs to `path`. */
-	const recall = (path: string): number | null => {
-		return remembered !== null && remembered.path === path ? remembered.words : null;
-	};
-
-	return { observe, recall };
 }

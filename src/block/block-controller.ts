@@ -1,5 +1,4 @@
-/** Keeps a `wordcount` code block's count current while it is on screen. */
-
+/** @file Keeps a `wordcount` code block's count current while it is on screen. */
 import { countBlock } from './block-model';
 import { buildSummary } from '../counting/summary';
 import type { BlockController, BlockControllerDeps } from '../types';

@@ -25,7 +25,19 @@
 	display: none;
 }
 
-   .wordcensus-clock {
+.wordcensus-choices {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--size-4-2);
+}
+
+.wordcensus-choices button {
+	height: auto;
+	white-space: normal;
+}
+
+.wordcensus-clock {
 	display: block;
 	width: 100%;
 	height: auto;
@@ -95,6 +107,14 @@
 .wordcensus-duration-input {
 	width: 6em;
 	min-height: 44px;
+}
+
+.wordcensus-export-problem {
+	color: var(--text-error);
+}
+
+.wordcensus-export-problem:empty {
+	display: none;
 }
 
 .wordcensus-mode {

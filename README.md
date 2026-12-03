@@ -27,7 +27,7 @@ It's built for people who keep notes, outlines and drafts in the same file and w
 - **Under a heading.** Name a heading and Word Census counts everything beneath it, subheadings included, until the next heading of the same or a higher level. Set one heading globally in the settings, or override it for a single note with a `word-count-heading` property.
 - **Whole note.** With neither in place, the whole note is counted.
 
-Markers take precedence over a heading. A heading that can't be found shows "Heading not found" instead of quietly counting the whole note.
+Markers take precedence over a heading. A heading that can't be found shows "Region not found" instead of quietly counting the whole note.
 
 ### What counts as a word
 
@@ -72,6 +72,142 @@ The block never counts itself.
 
 On desktop, the status bar shows the active note's count. It can be turned off in the settings.
 
+### A record of your sessions
+
+Turn on **Record session history** to keep a record of every Session-mode run, which you can export or query. See [Session history](#session-history). It is off by default.
+
+## Session history
+
+### What is recorded
+
+Each session stores:
+
+- when it started and ended, how long it ran, and how much of that time Obsidian was unfocused or in the background
+- the note, how its region was found, and the counting settings it started with
+- words and four character figures at the start and the end, the change in each, words per minute and an estimated page count
+- one segment for each stretch of running time in one app state, with the counts at each end of it
+
+Stopwatch and countdown runs are not recorded. A session keeps the counting settings and the heading it started with until it is reset. The note's text is not stored.
+
+- A figure that could not be read, for instance while the region is not found, is empty rather than zero.
+- A paused session keeps the figures of its pause until it resumes or ends. When it ends, its final figures are the note's counts at that moment, so edits made while it was paused are included, as they are in the panel. No segment includes them.
+- Adding or removing region markers during a session flags it, because its figures then cover different text.
+- A session ends when it is reset, when its note is deleted, when recording is turned off, or when Obsidian closes with **Keep timer across restarts** off.
+- After a crash or a forced close, a session comes back paused if that setting is on. Otherwise it is ended at the last time it is known to have been running.
+- Turning recording on during a session asks whether to restart it, or to record from the next one.
+
+### Character figures
+
+Characters are counted two ways, each with and without spaces:
+
+- **Plain:** with Markdown syntax, HTML tags and the backslash of an escaped character removed.
+- **Formatted:** with them kept.
+
+Frontmatter, comments, link URLs and `wordcount` blocks are never counted, and the counting settings apply. A run of whitespace counts as one space. An emoji counts as one character.
+
+### Where it is kept
+
+Each device writes one file, `history-<device id>.db`, in the plugin folder (`<your vault>/.obsidian/plugins/wordcensus/`). A copy of the session under way is also kept in the device's local storage. Closing Obsidian without warning loses only the running time since that copy was last saved: about a minute at most while Obsidian is in use, or the time since it went to the background.
+
+**Syncing.** Word Census does not sync these files. They travel only as far as your sync tool carries files in the plugin folder. Where they do arrive, queries and exports include every device's sessions. Each device deletes and prunes only its own.
+
+If this device's file cannot be read, it is renamed, never deleted, and a new one is started. If it was written by a newer version of the plugin, it is left untouched, recording is off and the query API reports why.
+
+### Retention
+
+**Keep history for** offers 30, 60 or 90 days (the default), or 6, 9 or 12 months. Older sessions are deleted.
+
+**Cutoff.** The cutoff is the current local date and time minus the period. A session is kept while its `ended_at` is on or after the cutoff.
+
+- Day periods subtract calendar days in local time.
+- Month periods subtract calendar months in local time.
+- When the earlier month has no such day, the cutoff uses that month's last day: 31 August minus 6 months is the last day of February, and 29 February minus 12 months is 28 February.
+
+A session that has not ended is never deleted; its retention period starts when it ends. Shortening the period deletes the sessions that fall outside it at once.
+
+**Clear history** deletes the sessions recorded on this device, after asking. History recorded on other devices stays until it is cleared there. While a session is being recorded, you can keep that one or delete it too.
+
+### Export
+
+**Export history** writes any of these into a vault folder you choose. A new folder is created if needed, and an existing file is never overwritten.
+
+| File | Contents |
+|------|----------|
+| `<name>.sqlite` | The history of every device file that can be read, in one SQLite database |
+| `<name>-sessions.csv` | The `v1_sessions` view |
+| `<name>-segments.csv` | The `v1_segments` view |
+
+The CSV files are UTF-8 with a header row and CRLF line endings. Times are epoch milliseconds. ISO 8601 (UTC) copies, `started_at_iso`, `ended_at_iso` and, for sessions, `last_active_at_iso`, are inserted after the last time column. So that spreadsheets do not read it as a formula, a text value that begins with `=`, `+`, `-` or `@` gets a leading single quote. Numbers and the SQLite copy are unchanged.
+
+## Query API
+
+Scripts, such as DataviewJS blocks, can read the history. The API cannot change it.
+
+```js
+const api = app.plugins.plugins.wordcensus?.api?.v1;
+const rows = await api.query(
+  "SELECT date(started_at / 1000, 'unixepoch') AS day, SUM(net_words) AS words FROM v1_sessions GROUP BY day ORDER BY day"
+);
+dv.table(["Day", "Words"], rows.map(r => [r.day, r.words]));
+```
+
+`api` is undefined while the plugin is loading. `api.versions` lists the versions available, now `["v1"]`.
+
+### Version 1
+
+| Method | Returns |
+|--------|---------|
+| `query(sql, params?)` | A promise of an array of plain row objects. `sql` is a single `SELECT` or `WITH` statement; anything else is rejected. `params` is a positional array |
+| `sessions({ from, to, path })` | A promise of `v1_sessions` rows, oldest start first. Every field is optional. `from` and `to` are epoch milliseconds, inclusive, compared with `ended_at`, or `last_active_at` for a session that has not ended. `path` matches `note_path` exactly |
+
+With no history yet, both return an empty array. Query the `v1_` views only: the tables behind them may change in any release. A version's views and methods keep their meaning for as long as the version is offered, and a version is removed only in a major release, after this page says so.
+
+### `v1_sessions`
+
+One row per session. A column that could not be determined is null. While `ended_at` is null, the figures are those as of `last_active_at`.
+
+| Column | Type | Meaning |
+|--------|------|---------|
+| `id` | text | The session's id |
+| `device_id` | text | The device that recorded it |
+| `started_at` | integer | First start, epoch milliseconds |
+| `ended_at` | integer | When it ended; null while it can still resume |
+| `last_active_at` | integer | The latest time it is known to have been running |
+| `running_ms` | integer | Running time, paused time excluded |
+| `unfocused_ms`, `background_ms` | integer | The parts of `running_ms` spent unfocused and in the background |
+| `note_path`, `note_title` | text | The session's note |
+| `region_mode` | text | `note`, `sentinel` or `heading` |
+| `heading` | text | The heading counted under, in heading mode |
+| `baseline_words`, `final_words`, `net_words` | integer | Words at the start and the end, and the change |
+| `words_per_minute` | real | `net_words` over `running_ms`, not rounded; 0 when the change is negative |
+| `baseline_characters`, `final_characters`, `net_characters` | integer | Plain form, spaces included |
+| `baseline_characters_no_spaces`, `final_characters_no_spaces`, `net_characters_no_spaces` | integer | Plain form, no spaces |
+| `baseline_characters_formatted`, `final_characters_formatted`, `net_characters_formatted` | integer | Formatted form, spaces included |
+| `baseline_characters_formatted_no_spaces`, `final_characters_formatted_no_spaces`, `net_characters_formatted_no_spaces` | integer | Formatted form, no spaces |
+| `words_per_page` | integer | Words per page when the session started |
+| `pages` | integer | Estimated pages in `final_words`, rounded up |
+| `include_code_blocks`, `include_footnotes`, `include_embeds` | integer | The session's counting settings, 0 or 1 |
+| `flag_reason` | text | `markers_added`, `markers_removed`, both joined by a comma, or null |
+
+### `v1_segments`
+
+One row per stretch of running time in one app state.
+
+| Column | Type | Meaning |
+|--------|------|---------|
+| `session_id` | text | The session |
+| `seq` | integer | Order within the session, from 1 |
+| `app_state` | text | `active`, `unfocused` or `background` |
+| `started_at`, `ended_at` | integer | Epoch milliseconds |
+| `running_ms` | integer | Length of the stretch |
+| `start_words`, `end_words` | integer | Words at each end |
+| `start_characters`, `end_characters` | integer | Plain form, spaces included |
+| `start_characters_no_spaces`, `end_characters_no_spaces` | integer | Plain form, no spaces |
+| `start_characters_formatted`, `end_characters_formatted` | integer | Formatted form, spaces included |
+| `start_characters_formatted_no_spaces`, `end_characters_formatted_no_spaces` | integer | Formatted form, no spaces |
+
+`unfocused` and `background` are as the system reports them. On macOS, a minimized or covered window may count as `unfocused`.
+
 ## Settings
 
 | Setting | What it does |
@@ -82,6 +218,10 @@ On desktop, the status bar shows the active note's count. It can be turned off i
 | Include embeds | Count the text of embed links. |
 | Default countdown | Minutes the countdown starts from. |
 | Keep timer across restarts | Save the timer and bring it back, paused, when Obsidian reopens. |
+| Record session history | Save each Session-mode run to a history file on this device. Off by default. |
+| Keep history for | How long a session is kept after it ends. 90 days by default. |
+| Export history | Write the history to files in the vault. |
+| Clear history | Delete the sessions recorded on this device. |
 | Show status bar item | Show the word count in the status bar. Desktop only. |
 
 ## Installation

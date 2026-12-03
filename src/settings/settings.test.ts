@@ -11,8 +11,10 @@ import {
 	normalizeSettings,
 	timerFromData
 } from './settings';
-import { MALFORMED_SETTINGS, buildSettings } from '../test/fakes';
+import { buildSettings } from '../test/fakes';
+import { createSessionLog } from '../history/session-log';
 import { createTimer, startTimer } from '../timer/timer';
+import { DEFAULT_COUNTING, MALFORMED_SETTINGS } from '../test/test-types';
 
 const MINUTE = 60 * 1000;
 const T0 = 1_000_000;
@@ -44,6 +46,34 @@ describe('buildSaveData', () => {
 
 		expect(result.timer?.stopwatch).toEqual({ accumulatedMs: 5000, startedAt: null });
 		expect(result.keepTimerState).toBe(true);
+	});
+});
+
+describe('buildSaveData and a recorded session', () => {
+	it('keeps the counting settings and leaves the record out', () => {
+		const started = startTimer(
+			{ ...createTimer(), mode: 'session' },
+			T0,
+			{ baselineWords: 3, path: 'a.md' }
+		);
+		const timer = {...started, session: {
+			...started.session,
+			counting: DEFAULT_COUNTING,
+			log: createSessionLog(
+				{ id: 'session-1', wordsPerPage: 250 },
+				T0,
+				null
+			)
+		} };
+
+		const result = buildSaveData(
+			buildSettings({ keepTimerState: true }),
+			timer,
+			T0 + 1000
+		);
+
+		expect(result.timer?.session.counting).toEqual(DEFAULT_COUNTING);
+		expect(JSON.stringify(result)).not.toContain('session-1');
 	});
 });
 
@@ -126,6 +156,96 @@ describe('normalizeSettings', () => {
 		const result = normalizeSettings(raw);
 
 		expect(result.defaultCountdownMinutes).toBe(DEFAULT_SETTINGS.defaultCountdownMinutes);
+	});
+
+	it('gives settings saved by 1.0.x the defaults for every newer field', () => {
+		const raw = {
+			defaultCountdownMinutes: 10,
+			heading: 'Draft',
+			includeCodeBlocks: false,
+			includeEmbeds: false,
+			includeFootnotes: true,
+			keepTimerState: true,
+			showStatusBar: true
+		};
+
+		const result = normalizeSettings(raw);
+
+		expect(result).toEqual({
+			...DEFAULT_SETTINGS,
+			defaultCountdownMinutes: 10,
+			heading: 'Draft',
+			keepTimerState: true
+		});
+	});
+
+	it('starts with recording off and ninety days of retention', () => {
+		const result = normalizeSettings(undefined);
+
+		expect(result.recordSessionHistory).toBe(false);
+		expect(result.historyRetention).toBe('90d');
+		expect(result.wordsPerPage).toBe(250);
+	});
+
+	it.each([
+		[0, 1],
+		[-20, 1],
+		[300.4, 300],
+		[20_000, 10_000]
+	])('rounds and clamps %d words per page to %d', (saved, expected) => {
+		const result = normalizeSettings({ wordsPerPage: saved });
+
+		expect(result.wordsPerPage).toBe(expected);
+	});
+
+	it.each([
+		'30d',
+		'60d',
+		'90d',
+		'6m',
+		'9m',
+		'12m'
+	])('keeps the retention period %s', (saved) => {
+		const result = normalizeSettings({ historyRetention: saved });
+
+		expect(result.historyRetention).toBe(saved);
+	});
+
+	it.each([
+		'7d',
+		'toString',
+		90,
+		null
+	])('replaces the unknown retention period %s with ninety days', (saved) => {
+		const result = normalizeSettings({ historyRetention: saved });
+
+		expect(result.historyRetention).toBe('90d');
+	});
+
+	it('reads each export file choice on its own', () => {
+		const result = normalizeSettings({ lastExportFiles: { sessions: true, sqlite: 'yes' } });
+
+		expect(result.lastExportFiles).toEqual({
+			segments: false,
+			sessions: true,
+			sqlite: false
+		});
+	});
+
+	it.each([
+		-1,
+		Number.NaN,
+		'0'
+	])('forgets a last export time of %s', (saved) => {
+		const result = normalizeSettings({ lastExportedAt: saved });
+
+		expect(result.lastExportedAt).toBeNull();
+	});
+
+	it('returns its own export file choice, so a caller cannot mutate the default', () => {
+		const result = normalizeSettings(undefined);
+
+		expect(result.lastExportFiles === DEFAULT_SETTINGS.lastExportFiles).toBe(false);
 	});
 
 	it('drops unknown fields left over from an older version', () => {

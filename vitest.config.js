@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 // Why each setting is what it is: docs/TESTING.md, "Vitest configuration".
+process.env.TZ = 'America/New_York';
+
 export default defineConfig({
 	resolve: {
 		alias: {

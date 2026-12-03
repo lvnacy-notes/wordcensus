@@ -10,16 +10,24 @@
  * anything. `startTimer`, `pauseTimer`, and `resetTimer` act on the selected
  * mode; `tickTimer` and `freezeTimer` act on all of them.
  *
+ * A recorded session carries its record, whose open segment closes whenever
+ * the session stops running.
+ *
  * Every function returns a new state and never mutates its input. The ones
  * that can be no-ops (`startTimer`, `pauseTimer`, `tickTimer`,
  * `setCountdownDuration`) return the very same object when nothing changes.
  */
 
 import { isRecord } from '../guards';
+import { closeSegment, openSegment } from '../history/session-log';
+import { isWithin } from '../paths';
 import type {
+	AppState,
+	CharacterCounts,
 	CountdownRun,
 	Run,
 	SessionBinding,
+	SessionCounting,
 	SessionResult,
 	SessionRun,
 	SessionStats,
@@ -184,7 +192,7 @@ export function freezeTimer(state: TimerState, now: number): TimerState {
 		...settled,
 		stopwatch: halt(settled.stopwatch, now),
 		countdown: halt(settled.countdown, now),
-		session: halt(settled.session, now)
+		session: haltSession(settled.session, now)
 	};
 }
 
@@ -204,6 +212,31 @@ function halt<T extends Run>(run: T, now: number): T {
 		accumulatedMs: elapsedMs(run, now),
 		startedAt: null
 	};
+}
+
+/**
+ * Pauses a session, closing the open segment of its record.
+ *
+ * @param session - The session run.
+ * @param now - The current time in milliseconds.
+ * @returns The paused session, or `session` itself when it is not running.
+ */
+function haltSession(session: SessionRun, now: number): SessionRun {
+	if (session.startedAt === null) {
+		return session;
+	}
+	const paused = halt(session, now);
+	return session.log === undefined ? paused : { ...paused, log: closeSegment(session.log, now) };
+}
+
+/**
+ * Tells whether a saved value is a count: a finite number, zero or more.
+ *
+ * @param value - The value to test.
+ * @returns `true` for a valid count.
+ */
+function isCount(value: unknown): value is number {
+	return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 /**
@@ -228,6 +261,16 @@ export function isRunning(run: Run): boolean {
 }
 
 /**
+ * Tells whether a session has started and has neither been reset nor ended.
+ *
+ * @param session - The session run.
+ * @returns `true` while the session is active, running or paused.
+ */
+export function isSessionActive(session: SessionRun): boolean {
+	return session.result === null && (isRunning(session) || session.accumulatedMs > 0 || session.binding !== null);
+}
+
+/**
  * Tells whether a session has ended because its note was deleted, until it is
  * reset.
  *
@@ -236,17 +279,6 @@ export function isRunning(run: Run): boolean {
  */
 export function isSessionEnded(session: SessionRun): boolean {
 	return session.result !== null;
-}
-
-/**
- * Tells whether `path` is `parent` itself or is inside that folder.
- *
- * @param path - The path to test.
- * @param parent - The note or folder path.
- * @returns `true` when `path` is `parent` or inside it.
- */
-function isWithin(path: string, parent: string): boolean {
-	return path === parent || path.startsWith(`${ parent }/`);
 }
 
 /**
@@ -281,7 +313,7 @@ export function pauseTimer(state: TimerState, now: number): TimerState {
 		case 'countdown':
 			return { ...settled, countdown: halt(settled.countdown, now) };
 		case 'session':
-			return { ...settled, session: halt(settled.session, now) };
+			return { ...settled, session: haltSession(settled.session, now) };
 	}
 }
 
@@ -349,16 +381,82 @@ export function resetTimer(state: TimerState): TimerState {
  * Restores a session binding from saved data.
  *
  * @param value - The saved binding, of any shape.
- * @returns The binding, or `null` when its path or baseline is invalid.
+ * @returns The binding, or `null` when its path or word baseline is invalid. Invalid character baselines are left out.
  */
 function restoreBinding(value: unknown): SessionBinding | null {
 	if (!isRecord(value)) {
 		return null;
 	}
 	const { path, baselineWords } = value;
-	const validPath = typeof path === 'string' && path !== '';
-	const validWords = typeof baselineWords === 'number' && Number.isFinite(baselineWords) && baselineWords >= 0;
-	return validPath && validWords ? { path, baselineWords } : null;
+	if (typeof path !== 'string' || path === '' || !(baselineWords === null || isCount(baselineWords))) {
+		return null;
+	}
+	const baselineCharacters = restoreCharacters(value.baselineCharacters);
+	return {
+		baselineWords,
+		path,
+		...(baselineCharacters === null ? {} : { baselineCharacters })
+	};
+}
+
+/**
+ * Restores a session's character baselines from saved data.
+ *
+ * @param value - The saved figures, of any shape.
+ * @returns The four figures, or `null` unless every one is valid.
+ */
+function restoreCharacters(value: unknown): CharacterCounts | null {
+	if (!isRecord(value)) {
+		return null;
+	}
+	const {
+		characters,
+		charactersFormatted,
+		charactersFormattedNoSpaces,
+		charactersNoSpaces
+	} = value;
+	if (!isCount(characters)
+		|| !isCount(charactersFormatted)
+		|| !isCount(charactersFormattedNoSpaces)
+		|| !isCount(charactersNoSpaces)) {
+		return null;
+	}
+	return {
+		characters,
+		charactersFormatted,
+		charactersFormattedNoSpaces,
+		charactersNoSpaces
+	};
+}
+
+/**
+ * Restores a session's counting settings from saved data.
+ *
+ * @param value - The saved settings, of any shape.
+ * @returns The settings, or `null` unless every one is valid.
+ */
+function restoreCounting(value: unknown): SessionCounting | null {
+	if (!isRecord(value)) {
+		return null;
+	}
+	const {
+		heading,
+		includeCodeBlocks,
+		includeEmbeds,
+		includeFootnotes
+	} = value;
+	if (typeof heading !== 'string'
+		|| typeof includeCodeBlocks !== 'boolean'
+		|| typeof includeEmbeds !== 'boolean'
+		|| typeof includeFootnotes !== 'boolean') {
+		return null;
+	}
+	return {
+		heading,
+		includeCodeBlocks,
+		includeEmbeds,
+		includeFootnotes
+	};
 }
 
 /**
@@ -419,19 +517,21 @@ function restoreRun(value: unknown): Run {
 }
 
 /**
- * Restores a session from saved data, paused. A stored result wins over a
- * stored binding.
+ * Restores a session from saved data, paused and without a record. A stored
+ * result wins over a stored binding.
  *
  * @param value - The saved session, of any shape.
  * @returns The session run.
  */
-function restoreSession(value: unknown): SessionRun {
+export function restoreSession(value: unknown): SessionRun {
 	const stored = isRecord(value) ? value : {};
 	const result = restoreResult(stored.result);
+	const counting = result === null ? restoreCounting(stored.counting) : null;
 	return {
 		...restoreRun(stored),
 		binding: result === null ? restoreBinding(stored.binding) : null,
-		result
+		result,
+		...(counting === null ? {} : { counting })
 	};
 }
 
@@ -494,14 +594,15 @@ export function sessionStats(
 ): SessionStats {
 	const { session } = state;
 	const elapsed = elapsedMs(session, now);
-	if (session.binding === null || currentWords === null) {
+	const baseline = session.binding?.baselineWords ?? null;
+	if (baseline === null || currentWords === null) {
 		return {
 			elapsedMs: elapsed,
 			wordsWritten: null,
 			wordsPerMinute: null
 		};
 	}
-	const wordsWritten = currentWords - session.binding.baselineWords;
+	const wordsWritten = currentWords - baseline;
 	const minutes = elapsed / MINUTE_MS;
 	const wordsPerMinute = minutes > 0 ? Math.max(0, wordsWritten) / minutes : 0;
 	return {
@@ -530,6 +631,31 @@ export function setCountdownDuration(state: TimerState, durationMs: number): Tim
 		durationMs: duration,
 		accumulatedMs: 0
 	}};
+}
+
+/**
+ * Splits a running recorded session at a change of app state: closes the open
+ * segment and opens the next, without pausing.
+ *
+ * @param session - The session run.
+ * @param now - The current time in milliseconds.
+ * @param appState - The app state from now on.
+ * @returns The new session, or `session` itself when it is paused or unrecorded.
+ */
+export function splitSession(
+	session: SessionRun,
+	now: number,
+	appState: AppState
+): SessionRun {
+	const { log } = session;
+	if (session.startedAt === null || log === undefined) {
+		return session;
+	}
+	return {...begin(halt(session, now), now),log: openSegment(
+		closeSegment(log, now),
+		now,
+		appState
+	)};
 }
 
 /**
@@ -588,4 +714,16 @@ export function tickTimer(state: TimerState, now: number): TimerState {
 		accumulatedMs: countdown.durationMs,
 		startedAt: null
 	}};
+}
+
+/**
+ * Removes a session's record, leaving the session as it is.
+ *
+ * @param session - The session run.
+ * @returns The session without a record.
+ */
+export function withoutRecord(session: SessionRun): SessionRun {
+	const kept = { ...session };
+	delete kept.log;
+	return kept;
 }

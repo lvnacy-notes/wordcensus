@@ -109,4 +109,4 @@ Any list of more than two items is broken up, one item per line. This applies to
 
 ## Tests
 
-Tests are co-located. The model is tested with plain inputs. The controller is tested with fake dependencies. Adapters get thin tests against `obsidian-test-mocks`.
+Tests are co-located. The model is tested with plain inputs. The controller is tested with fake dependencies. Adapters are thin and are not tested; `TESTING.md` lists the exclusions. Where this guide and `TESTING.md` disagree about testing, `TESTING.md` decides.

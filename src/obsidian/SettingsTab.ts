@@ -7,8 +7,13 @@ import {
 	type Plugin,
 	type SettingDefinitionItem
 } from 'obsidian';
+import { RETENTION_PERIODS } from '../history/retention';
 import { MAX_COUNTDOWN_MINUTES, MIN_COUNTDOWN_MINUTES } from '../settings/settings';
-import type { Store, WordCensusSettings } from '../types';
+import type {
+	HistoryActions,
+	Store,
+	WordCensusSettings
+} from '../types';
 
 /** The settings whose edits are debounced before they are saved. */
 const DEBOUNCED_KEYS: ReadonlySet<keyof WordCensusSettings> = new Set(['heading']);
@@ -20,19 +25,23 @@ const DEBOUNCED_KEYS: ReadonlySet<keyof WordCensusSettings> = new Set(['heading'
 export class WordCensusSettingTab extends PluginSettingTab {
 	/** Saves a pending settings change after a pause in editing. */
 	private readonly debouncedUpdate: Debouncer<[Partial<WordCensusSettings>], void>;
+	private readonly history: HistoryActions;
 	private readonly store: Store;
 
 	/**
 	 * @param app - The Obsidian application instance.
 	 * @param plugin - The plugin that owns the tab.
 	 * @param store - The settings store the controls read and write.
+	 * @param history - What the export and Clear history rows do.
 	 */
 	constructor(
 		app: App,
 		plugin: Plugin,
-		store: Store
+		store: Store,
+		history: HistoryActions
 	) {
 		super(app, plugin);
+		this.history = history;
 		this.store = store;
 		this.debouncedUpdate = debounce(
 			(change: Partial<WordCensusSettings>) => {
@@ -56,7 +65,7 @@ export class WordCensusSettingTab extends PluginSettingTab {
 	/**
 	 * Describes the controls shown on the tab.
 	 *
-	 * @returns The setting definitions, with the timer and display settings grouped.
+	 * @returns The setting definitions, with the timer, history and display settings grouped.
 	 */
 	getSettingDefinitions(): SettingDefinitionItem<keyof WordCensusSettings>[] {
 		return [
@@ -105,6 +114,36 @@ export class WordCensusSettingTab extends PluginSettingTab {
 			},
 			{
 				type: 'group',
+				heading: 'History',
+				items: [
+					{
+						name: 'Record session history',
+						desc: 'Save each Session-mode run to a history file on this device.',
+						control: { type: 'toggle', key: 'recordSessionHistory' }
+					},
+					{
+						name: 'Keep history for',
+						desc: 'Older sessions are deleted, counting from when they ended.',
+						control: {
+							type: 'dropdown',
+							key: 'historyRetention',
+							options: Object.fromEntries(Object.entries(RETENTION_PERIODS).map(([value, { label }]) => [value, label]))
+						}
+					},
+					{
+						name: 'Export history',
+						desc: this.describeLastExport(),
+						action: () => this.history.openExport(() => this.update())
+					},
+					{
+						name: 'Clear history',
+						desc: 'Delete the sessions recorded on this device.',
+						action: () => this.history.clear()
+					}
+				]
+			},
+			{
+				type: 'group',
 				heading: 'Display',
 				items: [{
 					name: 'Show status bar item',
@@ -136,6 +175,18 @@ export class WordCensusSettingTab extends PluginSettingTab {
 			return;
 		}
 		return this.updateSettings(change);
+	}
+
+	/**
+	 * Says when the history was last exported.
+	 *
+	 * @returns The description of the export row.
+	 */
+	private describeLastExport(): string {
+		const { lastExportedAt } = this.store.settings;
+		return lastExportedAt === null
+			? 'Not exported yet.'
+			: `Last exported on ${ new Date(lastExportedAt).toLocaleDateString() }.`;
 	}
 
 	/**

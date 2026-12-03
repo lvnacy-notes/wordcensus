@@ -3,7 +3,11 @@ import {
 	expect,
 	it
 } from 'vitest';
-import { countHeading, countNote } from './note-count';
+import {
+	countHeading,
+	countNote,
+	countsOf
+} from './note-count';
 import { buildSettings } from '../test/fakes';
 
 const NOTE = [
@@ -30,8 +34,13 @@ describe('countNote', () => {
 		const result = countNote(text, buildSettings({ heading: 'Draft' }));
 
 		expect(result).toEqual({
+			characters: 5,
+			charactersFormatted: 5,
+			charactersFormattedNoSpaces: 3,
+			charactersNoSpaces: 3,
 			heading: null,
 			headingFound: true,
+			markers: { ends: 1, starts: 1 },
 			mode: 'sentinel',
 			pairs: 1,
 			words: 3
@@ -42,8 +51,13 @@ describe('countNote', () => {
 		const result = countNote(NOTE, buildSettings({ heading: 'draft' }));
 
 		expect(result).toEqual({
+			characters: 13,
+			charactersFormatted: 13,
+			charactersFormattedNoSpaces: 11,
+			charactersNoSpaces: 11,
 			heading: 'Draft',
 			headingFound: true,
+			markers: { ends: 0, starts: 0 },
 			mode: 'heading',
 			pairs: 0,
 			words: 3
@@ -54,7 +68,71 @@ describe('countNote', () => {
 		const result = countNote(NOTE, buildSettings({ heading: 'Missing' }));
 
 		expect(result.headingFound).toBe(false);
+		expect(countsOf(result)).toBeNull();
+		expect(result.words).toBeNull();
+	});
+
+	it('gives no figures when the note\'s own heading is missing, though the configured one is there', () => {
+		const result = countNote(
+			NOTE,
+			buildSettings({ heading: 'Draft' }),
+			'Elsewhere'
+		);
+
+		expect(result.heading).toBe('Elsewhere');
+		expect(countsOf(result)).toBeNull();
+	});
+
+	it('counts between markers even when the heading is not in the note', () => {
+		const text = '<!-- word count start -->a b<!-- word count end -->';
+
+		const result = countNote(text, buildSettings({ heading: 'Missing' }));
+
+		expect(result.headingFound).toBe(true);
+		expect(result.words).toBe(2);
+	});
+
+	it('is not missing a region in an empty note with no heading configured', () => {
+		const result = countNote('', buildSettings());
+
+		expect(countsOf(result)).toEqual({
+			characters: 0,
+			charactersFormatted: 0,
+			charactersFormattedNoSpaces: 0,
+			charactersNoSpaces: 0,
+			words: 0
+		});
+	});
+
+	it('counts an empty section under a heading as zero, not missing', () => {
+		const result = countNote('# Draft', buildSettings({ heading: 'Draft' }));
+
 		expect(result.words).toBe(0);
+	});
+
+	it.each([
+		[
+			'an open region',
+			'<!-- word count start -->a',
+			{ ends: 0, starts: 1 }
+		],
+		[
+			'a stray end marker',
+			'a<!-- word count end -->',
+			{ ends: 0, starts: 0 }
+		],
+		[
+			'a nested start marker',
+			'<!-- word count start --><!-- word count start -->a<!-- word count end -->',
+			{ ends: 1, starts: 1 }
+		],
+		[
+			'a closed and an open region',
+			'<!-- word count start -->a<!-- word count end --><!-- word count start -->b',
+			{ ends: 1, starts: 2 }
+		]
+	])('reports the markers in effect for %s', (_name, text, markers) => {
+		expect(countNote(text, buildSettings()).markers).toEqual(markers);
 	});
 
 	it('lets a note override the configured heading', () => {
@@ -98,8 +176,13 @@ describe('countHeading', () => {
 		);
 
 		expect(result).toEqual({
+			characters: 13,
+			charactersFormatted: 13,
+			charactersFormattedNoSpaces: 11,
+			charactersNoSpaces: 11,
 			heading: 'Draft',
 			headingFound: true,
+			markers: { ends: 0, starts: 0 },
 			mode: 'heading',
 			pairs: 0,
 			words: 3
@@ -115,6 +198,7 @@ describe('countHeading', () => {
 
 		expect(result.heading).toBe('Missing');
 		expect(result.headingFound).toBe(false);
-		expect(result.words).toBe(0);
+		expect(countsOf(result)).toBeNull();
+		expect(result.words).toBeNull();
 	});
 });

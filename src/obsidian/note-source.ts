@@ -8,10 +8,11 @@ import {
 	TFile,
 	type App
 } from 'obsidian';
-import { countNote } from '../counting/note-count';
+import { describeNote } from '../counting/note-count';
 import type {
 	NoteInfo,
 	NoteText,
+	SessionCounting,
 	Store
 } from '../types';
 
@@ -45,26 +46,23 @@ function readHeadingOverride(app: App, file: TFile): string | null {
  * @param app - The Obsidian application instance.
  * @param store - The settings store supplying the counting options.
  * @param path - The note's vault path; omit for the active note.
+ * @param counting - A session's counting settings, in place of the current ones.
  * @returns The note's count, path, and title, or `null` when there is no such Markdown note.
  */
 export async function readNote(
 	app: App,
 	store: Store,
-	path?: string
+	path?: string,
+	counting?: SessionCounting
 ): Promise<NoteInfo | null> {
 	const note = await readNoteText(app, path);
-	if (note === null) {
-		return null;
-	}
-	return {
-		count: countNote(
-			note.text,
+	return note === null
+		? null
+		: describeNote(
+			note,
 			store.settings,
-			note.headingOverride
-		),
-		path: note.path,
-		title: note.title
-	};
+			counting
+		);
 }
 
 /**

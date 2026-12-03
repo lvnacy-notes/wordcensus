@@ -1,11 +1,5 @@
-import { type App } from 'obsidian';
-
-/******************************************************************************
- * Declared Variables and Constants
-******************************************************************************/
-
-/** The view type registered for the panel. */
-export const VIEW_TYPE = 'wordcensus-panel';
+import type { App } from 'obsidian';
+import { VIEW_TYPE } from '../types';
 
 /******************************************************************************
  * Functions

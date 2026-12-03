@@ -16,15 +16,17 @@ export function buildSummary(count: NoteCount | null): PanelSummary {
 	if (count === null) {
 		return { detail: '', headline: 'No note open' };
 	}
+	const { words } = count;
+	if (words === null) {
+		return { detail: `No heading “${ count.heading }” in this note`, headline: 'Region not found' };
+	}
 	switch (count.mode) {
 		case 'sentinel':
-			return { detail: `Between markers (${ count.pairs } ${ count.pairs === 1 ? 'region' : 'regions' })`, headline: formatWords(count.words) };
+			return { detail: `Between markers (${ count.pairs } ${ count.pairs === 1 ? 'region' : 'regions' })`, headline: formatWords(words) };
 		case 'heading':
-			return count.headingFound
-				? { detail: `Under “${ count.heading }”`, headline: formatWords(count.words) }
-				: { detail: `No heading “${ count.heading }” in this note`, headline: 'Heading not found' };
+			return { detail: `Under “${ count.heading }”`, headline: formatWords(words) };
 		case 'note':
-			return { detail: 'Whole note', headline: formatWords(count.words) };
+			return { detail: 'Whole note', headline: formatWords(words) };
 	}
 }
 

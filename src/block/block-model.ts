@@ -1,5 +1,4 @@
-/** Pure logic for a `wordcount` code block: parsing its source and counting its note. */
-
+/** @file Pure logic for a `wordcount` code block: parsing its source and counting its note. */
 import { countHeading, countNote } from '../counting/note-count';
 import type {
 	BlockOptions,

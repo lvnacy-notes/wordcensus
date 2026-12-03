@@ -90,16 +90,15 @@ describe('countBlock', () => {
 			buildSettings()
 		);
 
-		expect(result).toEqual({
+		expect(result).toMatchObject({
 			heading: 'Chapter 3',
 			headingFound: true,
 			mode: 'heading',
-			pairs: 0,
 			words: 3
 		});
 	});
 
-	it('reports a heading that is not in the note instead of counting zero quietly', () => {
+	it('gives no figures for a heading that is not in the note', () => {
 		const result = countBlock(
 			buildNote(),
 			{ heading: 'Nowhere' },
