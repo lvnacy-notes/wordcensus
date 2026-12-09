@@ -272,7 +272,7 @@ function processFootnoteDefinitions(text: string, includeFootnotes: boolean): st
  * @param text - The text, with LF line endings.
  * @returns The segments in order.
  */
-function splitFences(text: string): TextSegment[] {
+export function splitFences(text: string): TextSegment[] {
 	const lines = text.split('\n');
 	const segments: TextSegment[] = [];
 	let prose: string[] = [];

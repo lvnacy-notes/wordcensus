@@ -1,6 +1,6 @@
 {
 	"name": "wordcensus",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "Count words only inside a region of a note: between sentinel comments or under a heading.",
 	"main": "dist/main.js",
 	"type": "module",
