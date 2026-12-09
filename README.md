@@ -24,7 +24,7 @@ It's built for people who keep notes, outlines and drafts in the same file and w
 ### Count a region, not a whole note
 
 - **Between markers.** Wrap the part you want counted in `<!-- word count start -->` and `<!-- word count end -->`. A note can hold several pairs, and their counts are added together.
-- **Under a heading.** Name a heading and Word Census counts everything beneath it, subheadings included, until the next heading of the same or a higher level. Set one heading globally in the settings, or override it for a single note with a `word-count-heading` property.
+- **Under a heading.** Name a heading and Word Census counts everything beneath it, subheadings included, until the next heading of the same or a higher level. Set one heading globally in the settings, or override it for a single note with a `word-count-heading` property or a `heading:` line in a `wordcount` block in that note. A block's heading wins over the property, which wins over the setting, and the status bar and sidebar follow it.
 - **Whole note.** With neither in place, the whole note is counted.
 
 Markers take precedence over a heading. A heading that can't be found shows "Heading not found" instead of quietly counting the whole note.
@@ -83,6 +83,22 @@ On desktop, the status bar shows the active note's count. It can be turned off i
 | Default countdown | Minutes the countdown starts from. |
 | Keep timer across restarts | Save the timer and bring it back, paused, when Obsidian reopens. |
 | Show status bar item | Show the word count in the status bar. Desktop only. |
+
+## Order of precedence
+
+When more than one way of choosing a region is in place, Word Census uses the first of these that applies to the note:
+
+1. **Start and end markers.** `<!-- word count start -->` and `<!-- word count end -->`.
+2. **A `heading:` line in a `wordcount` block** in the note.
+3. **The note's `word-count-heading` property.**
+4. **The heading in the settings.**
+5. **The whole note.**
+
+Markers beat every heading. Among headings, the most specific wins: block, then property, then setting. If a note has several `wordcount` blocks, the first one with a heading is used.
+
+The exception is a `wordcount` block's own count. It always counts under its own `heading:`, even when the note has markers, so it can differ from the status bar and sidebar.
+
+If the chosen heading isn't in the note, Word Census shows "Heading not found" and does not fall back to a lower step.
 
 ## Installation
 

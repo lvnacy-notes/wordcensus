@@ -1,6 +1,7 @@
-/** Pure logic for a `wordcount` code block: parsing its source and counting its note. */
-
+/** @file Pure logic for a `wordcount` code block: parsing its source and counting its note. */
+import { splitFences } from '../counting/count';
 import { countHeading, countNote } from '../counting/note-count';
+import { FRONTMATTER } from '../counting/markdown-patterns';
 import type {
 	BlockOptions,
 	NoteCount,
@@ -47,6 +48,27 @@ export function countBlock(
 			settings,
 			options.heading
 		);
+}
+
+/**
+ * Finds the heading a note's `wordcount` blocks ask to track. Blocks inside
+ * other fences or frontmatter are not blocks. The first block with a heading
+ * wins.
+ *
+ * @param text - The note text.
+ * @returns The heading, or `null` when no block names one.
+ */
+export function findBlockHeading(text: string): string | null {
+	const body = text.replace(/\r\n?/g, '\n').replace(FRONTMATTER, '');
+	for (const segment of splitFences(body)) {
+		if (segment.kind === 'wordcount') {
+			const { heading } = parseBlockSource(segment.text);
+			if (heading !== null) {
+				return heading;
+			}
+		}
+	}
+	return null;
 }
 
 /**
