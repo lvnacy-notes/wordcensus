@@ -82,7 +82,7 @@ Not tested yet, or deliberately pinned in prose rather than in a test. Revisit i
 | Setext headings (`Title` underlined with `===`) are not recognised as headings | A documented limitation (SPEC §3.2), not a behavior worth pinning with a test |
 | Indented (four-space) code blocks, a comment that contains a fence line, math | Documented limits (SPEC §5). Each would need a parser, not a regex |
 | Direct CRLF handling in the exported `extractSentinelRegions` and `extractHeadingRegion` | Covered through `extractRegion`, which shares the same one-line helper |
-| How a `wordcount` block renders in Live Preview, and behavior on real mobile WebViews | Needs a real Obsidian or device. Checked by hand with `pnpm dev:mobile` before a release |
+| How a `wordcount` block renders in Live Preview, and behavior on real mobile WebViews | Needs a real Obsidian or device. Checked by hand with before a release |
 
 ## When to expand
 

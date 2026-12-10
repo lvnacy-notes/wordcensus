@@ -16,6 +16,7 @@ data.json
 .DS_Store
 .idea/
 .vscode/
+feature specs/
 
 # test build
 .obsidian/plugins/wordcensus
