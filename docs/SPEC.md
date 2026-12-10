@@ -319,7 +319,7 @@ Rules are in `Code Style Guide.md`.
 
 | File | Contents |
 |------|----------|
-| `package.json` | pnpm, Node >= 24. Scripts: `dev`, `dev:mobile`, `typecheck`, `typecheck:fast`, `lint`, `test*`, `build`, `version`, and a `test:ratchet` that chains coverage and the Ratchet check |
+| `package.json` | pnpm, Node >= 24. Scripts: `dev`, `typecheck`, `typecheck:fast`, `lint`, `test*`, `build`, `version`, and a `test:ratchet` that chains coverage and the Ratchet check |
 | `esbuild.config.js` | `dist/` output, ES2020 target, `main.ts` and `styles.css` entry points, `EMULATE_MOBILE` define |
 | `eslint.config.js` | Shared and type-aware rule blocks and a Node-tooling override block. `obsidianmd/ui/sentence-case` has `Word Census` as a brand |
 | `vitest.config.js` | `obsidian-test-mocks` alias, jsdom, `src/**/*.test.ts` include, coverage config. Documented in `TESTING.md`, "Vitest configuration" |
