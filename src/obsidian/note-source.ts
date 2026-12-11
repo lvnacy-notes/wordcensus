@@ -9,7 +9,7 @@ import {
 	type App
 } from 'obsidian';
 import { findBlockHeading } from '../block/block-model';
-import { countNote } from '../counting/note-count';
+import { describeNote } from '../counting/note-count';
 import type {
 	NoteInfo,
 	NoteText,

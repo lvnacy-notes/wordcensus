@@ -6,7 +6,8 @@ import {
 import { DEFAULT_SETTINGS, MAX_COUNTDOWN_MINUTES } from './settings';
 import { createStore } from './store';
 import { createTimer, startTimer } from '../timer/timer';
-import { MALFORMED_SETTINGS, fakePersistence } from '../test/fakes';
+import { fakePersistence } from '../test/fakes';
+import { MALFORMED_SETTINGS } from '../test/test-types';
 
 const T0 = 1_000_000;
 

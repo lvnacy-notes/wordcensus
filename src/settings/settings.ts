@@ -1,5 +1,5 @@
 /**
- * Pure settings logic; imports nothing from Obsidian.
+ * @file Pure settings logic; imports nothing from Obsidian.
  *
  * Saved data is untrusted: it may be missing, hand-edited, from an older
  * version, or the wrong shape. `normalizeSettings` turns any value into a
@@ -10,7 +10,6 @@
  * `timerFromData` reads the timer back.
  */
 
-import { DEFAULT_COUNT_OPTIONS } from '../counting/count';
 import { isRecord } from '../guards';
 import { DEFAULT_RETENTION, isRetention } from '../history/retention';
 import {
@@ -23,11 +22,12 @@ import {
 	setCountdownDuration,
 	withoutRecord
 } from '../timer/timer';
-import type {
-	ExportFiles,
-	SavedData,
-	TimerState,
-	WordCensusSettings
+import {
+	DEFAULT_COUNT_OPTIONS,
+	type ExportFiles,
+	type SavedData,
+	type TimerState,
+	type WordCensusSettings
 } from '../types';
 
 /******************************************************************************

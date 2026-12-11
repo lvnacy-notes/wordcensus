@@ -12,7 +12,6 @@ import { createExportController } from './history/export-controller';
 import { createRecorder } from './history/recorder';
 import { retentionCutoff } from './history/retention';
 import { createSqliteRepository } from './history/sqlite-repository';
-import { VIEW_TYPE } from './obsidian/activateView';
 import { buildAppStateSources } from './obsidian/app-state-sources';
 import {
 	buildJournalStorage,
@@ -35,21 +34,22 @@ import { createPanelController } from './panel/panel-controller';
 import { createStore } from './settings/store';
 import { createSessionTracker } from './timer/session-tracker';
 import { createTimerDriver } from './timer/timer-driver';
-import type {
-	AppStateMonitor,
-	DriverEnvironment,
-	HistoryActions,
-	NoteInfo,
-	NoteWatcher,
-	PanelController,
-	Recorder,
-	Runtime,
-	SessionCounting,
-	SessionRepository,
-	SessionTracker,
-	StatusBarController,
-	Store,
-	TimerDriver
+import {
+	VIEW_TYPE,
+	type AppStateMonitor,
+	type DriverEnvironment,
+	type HistoryActions,
+	type NoteInfo,
+	type NoteWatcher,
+	type PanelController,
+	type Recorder,
+	type Runtime,
+	type SessionCounting,
+	type SessionRepository,
+	type SessionTracker,
+	type StatusBarController,
+	type Store,
+	type TimerDriver
 } from './types';
 import { createNoteWatcher } from './watcher/note-watcher';
 

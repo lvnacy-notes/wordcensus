@@ -132,6 +132,6 @@ describe('countBlock', () => {
 		);
 
 		expect(result.headingFound).toBe(false);
-		expect(result.words).toBe(0);
+		expect(result.words).toBeNull();
 	});
 });
