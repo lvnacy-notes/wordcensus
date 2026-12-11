@@ -8,7 +8,8 @@ import {
 	TFile,
 	type App
 } from 'obsidian';
-import { describeNote } from '../counting/note-count';
+import { findBlockHeading } from '../block/block-model';
+import { countNote } from '../counting/note-count';
 import type {
 	NoteInfo,
 	NoteText,
@@ -67,7 +68,7 @@ export async function readNote(
 
 /**
  * Reads the text of the note at `path`, or of the active note when `path` is
- * omitted, along with the note's own heading property.
+ * omitted, along with the heading it should be counted under: a `wordcount` block's heading, else the note's own heading property.
  *
  * @param app - The Obsidian application instance.
  * @param path - The note's vault path; omit for the active note.
@@ -80,10 +81,11 @@ export async function readNoteText(app: App, path?: string): Promise<NoteText | 
 	if (!(file instanceof TFile) || file.extension !== 'md') {
 		return null;
 	}
+	const text = await readText(app, file);
 	return {
-		headingOverride: readHeadingOverride(app, file),
+		headingOverride: findBlockHeading(text) ?? readHeadingOverride(app, file),
 		path: file.path,
-		text: await readText(app, file),
+		text,
 		title: file.basename
 	};
 }

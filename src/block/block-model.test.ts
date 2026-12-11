@@ -3,7 +3,11 @@ import {
 	expect,
 	it
 } from 'vitest';
-import { countBlock, parseBlockSource } from './block-model';
+import { 
+	countBlock, 
+	findBlockHeading, 
+	parseBlockSource 
+} from './block-model';
 import { buildSettings } from '../test/fakes';
 import type { NoteText } from '../types';
 
@@ -26,6 +30,28 @@ function buildNote(overrides: Partial<NoteText> = {}): NoteText {
 		...overrides
 	};
 }
+
+describe('findBlockHeading', () => {
+	it('finds the heading of a wordcount block', () => {
+		expect(findBlockHeading('a\n```wordcount\nheading: Chapter 3\n```\nb')).toBe('Chapter 3');
+	});
+
+	it('takes the first block that has a heading', () => {
+		const text = '```wordcount\n```\n```wordcount\nheading: One\n```\n```wordcount\nheading: Two\n```';
+
+		expect(findBlockHeading(text)).toBe('One');
+	});
+
+	it('ignores a block with no heading, and notes with no block', () => {
+		expect(findBlockHeading('```wordcount\n```')).toBeNull();
+		expect(findBlockHeading('plain')).toBeNull();
+	});
+
+	it('ignores a block quoted inside another fence or frontmatter', () => {
+		expect(findBlockHeading('````md\n```wordcount\nheading: X\n```\n````')).toBeNull();
+		expect(findBlockHeading('---\nt: 1\n---\n~~~\n```wordcount\nheading: X\n```\n~~~')).toBeNull();
+	});
+});
 
 describe('parseBlockSource', () => {
 	it('has no heading for an empty body', () => {
