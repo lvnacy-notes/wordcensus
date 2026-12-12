@@ -74,7 +74,7 @@ So words here are counted as well
 - `#tag` is not a heading.
 - Headings inside fenced code, HTML or `%%` comments and frontmatter are ignored.
 
-**Heading not found.** A configured heading that does not exist yields a zero count flagged "not found", and the UI says so. It does not fall back to the whole note.
+**Region not found.** A configured heading that does not exist yields no count, not zero, and the UI reads "Region not found". It does not fall back to the whole note.
 
 ### 3.3 Precedence
 

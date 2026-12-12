@@ -7,12 +7,12 @@
 
 import { createClockFace } from './clock-face';
 import { MAX_COUNTDOWN_MINUTES, MIN_COUNTDOWN_MINUTES } from '../settings/settings';
-import { TIMER_MODES } from '../timer/timer';
-import type {
-	Panel,
-	PanelActions,
-	PanelModel,
-	TimerMode
+import {
+	TIMER_MODES,
+	type Panel,
+	type PanelActions,
+	type PanelModel,
+	type TimerMode
 } from '../types';
 
 /******************************************************************************

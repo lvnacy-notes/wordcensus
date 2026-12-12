@@ -7,7 +7,6 @@
 import { buildSummary } from '../counting/summary';
 import { fileTitle } from '../paths';
 import {
-	MINUTE_MS,
 	elapsedMs,
 	formatDuration,
 	isCountdownFinished,
@@ -16,14 +15,15 @@ import {
 	selectedRun,
 	sessionStats
 } from '../timer/timer';
-import type {
-	ClockModel,
-	DataRow,
-	NoteInfo,
-	PanelInput,
-	PanelModel,
-	SessionBinding,
-	SessionResult
+import {
+	MINUTE_MS,
+	type ClockModel,
+	type DataRow,
+	type NoteInfo,
+	type PanelInput,
+	type PanelModel,
+	type SessionBinding,
+	type SessionResult
 } from '../types';
 
 /******************************************************************************
@@ -157,6 +157,7 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 		active,
 		bound,
 		now,
+		options,
 		timer
 	} = input;
 	const { result } = timer.session;
@@ -170,7 +171,8 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 	const stats = sessionStats(
 		timer,
 		now,
-		bound?.count.words ?? null
+		bound?.count.words ?? null,
+		options
 	);
 	const rows: DataRow[] = [
 		{ label: 'Elapsed', value: formatDuration(stats.elapsedMs) },

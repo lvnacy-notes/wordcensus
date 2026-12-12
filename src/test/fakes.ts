@@ -3,26 +3,32 @@
  * and an in-memory persistence.
  */
 
+import { choiceKey } from '../counting/choices';
 import { DEFAULT_SETTINGS } from '../settings/settings';
-import type {
-	NoteCount,
-	NoteInfo,
-	Persistence,
-	RegionSnapshot,
-	TextCounts,
-	WordCensusSettings
+import {
+	INCLUDE_CHOICES,
+	type NoteCount,
+	type NoteInfo,
+	type Persistence,
+	type RegionSnapshot,
+	type SessionBaselines,
+	type TextCounts,
+	type WordCensusSettings
 } from '../types';
 import type { FakeEnvironment, FakePersistence } from './test-types';
 
 /** Every saved settings field set to a value of the wrong type. */
 export const MALFORMED_SETTINGS: Readonly<Record<string, unknown>> = Object.freeze({
+	charactersPerPage: 'many',
 	defaultCountdownMinutes: 'ten',
 	heading: 42,
 	includeCodeBlocks: 'yes',
 	includeEmbeds: null,
 	includeFootnotes: 1,
 	keepTimerState: 'true',
-	showStatusBar: []
+	pageUnit: 'pages',
+	showStatusBar: [],
+	wordsPerPage: Infinity
 });
 
 /** Five characters a word, so that each figure of a test count is distinct. */
@@ -35,6 +41,27 @@ export function buildCounts(words: number): TextCounts {
 		words
 	};
 }
+
+/**
+ * A session's baselines for a test: the same figures under every choice of
+ * what to include, except where `overrides` gives a choice its own words.
+ *
+ * @param words - The words under every choice, or `null` for a region missing at the start.
+ * @param overrides - Words for particular choices, keyed as `choiceKey` gives them.
+ * @returns The baselines.
+ */
+export function buildBaselines(words: number | null,overrides: Readonly<Record<string, number>> = {}): SessionBaselines {
+	const baselines: SessionBaselines = {};
+	for (const choice of INCLUDE_CHOICES) {
+		const key = choiceKey(choice);
+		const amount = overrides[key] ?? words;
+		baselines[key] = amount === null ? null : buildCounts(amount);
+	}
+	return baselines;
+}
+
+/** Saved baselines that cannot be restored, each named for what is wrong with it. */
+export const MALFORMED_BASELINES: Readonly<Record<string, unknown>> = Object.freeze({ 'an entry that is not valid': { ...buildBaselines(1),'010': { words: 1 } },'not an object': 5 });
 
 /** A whole-note count for a test, with the given fields changed. */
 export function buildNoteCount(overrides: Partial<NoteCount> = {}): NoteCount {

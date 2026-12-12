@@ -8,6 +8,7 @@ import { createPanelController } from './panel-controller';
 import { createStore } from '../settings/store';
 import { createTimerDriver } from '../timer/timer-driver';
 import {
+	buildBaselines,
 	buildNoteInfo as buildNote,
 	fakeEnvironment,
 	fakePersistence
@@ -76,6 +77,11 @@ async function buildSetup(): Promise<Setup> {
 	const controller = createPanelController({
 		driver,
 		now: environment.now,
+		readBaselines: async (path) => {
+			const words = notes.get(path)?.count.words ?? null;
+			await state.gate;
+			return words === null ? null : buildBaselines(words);
+		},
 		readNote: async (path) => {
 			const target = path ?? state.activePath;
 			const note = target === null ? null : notes.get(target) ?? null;
@@ -346,7 +352,7 @@ describe('createPanelController', () => {
 			click(host, '.wordcensus-toggle');
 			await flush();
 
-			expect(store.timer.session.binding).toMatchObject({ baselineWords: 130, path: 'novel.md' });
+			expect(store.timer.session.binding).toMatchObject({ baselines: buildBaselines(130), path: 'novel.md' });
 		});
 
 		it('forgets the bound note when reset', async () => {
@@ -406,7 +412,7 @@ describe('createPanelController', () => {
 			controller.open(host);
 			await flush();
 
-			expect(store.timer.session.binding).toMatchObject({ baselineWords: 100, path: 'novel.md' });
+			expect(store.timer.session.binding).toMatchObject({ baselines: buildBaselines(100), path: 'novel.md' });
 			const values = Array.from(host.querySelectorAll('.wordcensus-row-value')).map((node) => node.textContent);
 			expect(values).toContain('+60');
 		});

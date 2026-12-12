@@ -12,9 +12,6 @@
 
 import { isRecord } from '../guards';
 import {
-	DEFAULT_COUNTDOWN_MS,
-	MAX_COUNTDOWN_MS,
-	MINUTE_MS,
 	createTimer,
 	freezeTimer,
 	restoreTimer,
@@ -22,6 +19,10 @@ import {
 } from '../timer/timer';
 import {
 	DEFAULT_COUNT_OPTIONS,
+	DEFAULT_COUNTDOWN_MS,
+	MAX_COUNTDOWN_MS,
+	MINUTE_MS,
+	type PageUnit,
 	type SavedData,
 	type TimerState,
 	type WordCensusSettings
@@ -34,10 +35,13 @@ import {
 /** The settings used for any value that is missing or invalid. */
 export const DEFAULT_SETTINGS: Readonly<WordCensusSettings> = Object.freeze({
 	...DEFAULT_COUNT_OPTIONS,
+	charactersPerPage: 1500,
 	defaultCountdownMinutes: DEFAULT_COUNTDOWN_MS / MINUTE_MS,
 	heading: '',
 	keepTimerState: false,
-	showStatusBar: true
+	pageUnit: 'words',
+	showStatusBar: true,
+	wordsPerPage: 250
 });
 
 /** The longest allowed default countdown, in minutes. */
@@ -59,6 +63,30 @@ export const MIN_COUNTDOWN_MINUTES = 1;
  */
 function booleanOr(value: unknown, fallback: boolean): boolean {
 	return typeof value === 'boolean' ? value : fallback;
+}
+
+/**
+ * Reads a page size from an unknown value.
+ *
+ * @param value - The value to read.
+ * @param fallback - The result when `value` is not a finite number.
+ * @returns `value` rounded to a whole number of at least 1, with no upper limit, otherwise `fallback`.
+ */
+function pageSizeOr(value: unknown, fallback: number): number {
+	return typeof value === 'number' && Number.isFinite(value)
+		? Math.max(1, Math.round(value))
+		: fallback;
+}
+
+/**
+ * Reads what a page is measured in from an unknown value.
+ *
+ * @param value - The value to read.
+ * @param fallback - The result when `value` is not a known unit.
+ * @returns `value` if it is `words` or `characters`, otherwise `fallback`.
+ */
+function pageUnitOr(value: unknown, fallback: PageUnit): PageUnit {
+	return value === 'words' || value === 'characters' ? value : fallback;
 }
 
 /**
@@ -94,7 +122,8 @@ function freshTimer(settings: WordCensusSettings): TimerState {
 /**
  * Turns saved data of unknown shape into valid settings. A field with the
  * wrong type falls back to its default, the countdown length is rounded and
- * clamped, the heading is trimmed, and unknown fields are dropped.
+ * clamped, page sizes are rounded to whole numbers of at least 1, the heading
+ * is trimmed, and unknown fields are dropped.
  *
  * @param raw - The saved data, of any shape.
  * @returns A new settings object; never the defaults themselves.
@@ -104,6 +133,7 @@ export function normalizeSettings(raw: unknown): WordCensusSettings {
 	const minutes = stored.defaultCountdownMinutes;
 	const validMinutes = typeof minutes === 'number' && Number.isFinite(minutes);
 	return {
+		charactersPerPage: pageSizeOr(stored.charactersPerPage, DEFAULT_SETTINGS.charactersPerPage),
 		defaultCountdownMinutes: validMinutes
 			? Math.min(MAX_COUNTDOWN_MINUTES, Math.max(MIN_COUNTDOWN_MINUTES, Math.round(minutes)))
 			: DEFAULT_SETTINGS.defaultCountdownMinutes,
@@ -112,7 +142,9 @@ export function normalizeSettings(raw: unknown): WordCensusSettings {
 		includeEmbeds: booleanOr(stored.includeEmbeds, DEFAULT_SETTINGS.includeEmbeds),
 		includeFootnotes: booleanOr(stored.includeFootnotes, DEFAULT_SETTINGS.includeFootnotes),
 		keepTimerState: booleanOr(stored.keepTimerState, DEFAULT_SETTINGS.keepTimerState),
-		showStatusBar: booleanOr(stored.showStatusBar, DEFAULT_SETTINGS.showStatusBar)
+		pageUnit: pageUnitOr(stored.pageUnit, DEFAULT_SETTINGS.pageUnit),
+		showStatusBar: booleanOr(stored.showStatusBar, DEFAULT_SETTINGS.showStatusBar),
+		wordsPerPage: pageSizeOr(stored.wordsPerPage, DEFAULT_SETTINGS.wordsPerPage)
 	};
 }
 

@@ -13,6 +13,32 @@ export const DEFAULT_COUNT_OPTIONS: Readonly<CountOptions> = Object.freeze({
 	includeEmbeds: false
 });
 
+/** Milliseconds in a minute. */
+export const MINUTE_MS = 60_000;
+
+/** The countdown length of a new timer, in milliseconds. */
+export const DEFAULT_COUNTDOWN_MS = 25 * MINUTE_MS;
+
+/** Every choice of include code blocks, footnotes and embeds: eight in all. */
+export const INCLUDE_CHOICES: readonly CountOptions[] = Object.freeze(Array.from({ length: 8 }, (_, bits): CountOptions => ({
+	includeCodeBlocks: (bits & 4) !== 0,
+	includeEmbeds: (bits & 1) !== 0,
+	includeFootnotes: (bits & 2) !== 0
+})));
+
+/** The longest allowed countdown, in milliseconds. */
+export const MAX_COUNTDOWN_MS = 24 * 60 * MINUTE_MS;
+
+/** The shortest allowed countdown, in milliseconds. */
+export const MIN_COUNTDOWN_MS = 1000;
+
+/** Every timer mode, in display order. */
+export const TIMER_MODES: readonly TimerMode[] = [
+	'stopwatch',
+	'countdown',
+	'session'
+];
+
 /** The view type registered for the panel. */
 export const VIEW_TYPE = 'wordcensus-panel';
 
@@ -22,6 +48,9 @@ export const VIEW_TYPE = 'wordcensus-panel';
 
 /** The figures of a region, each null when they cannot be read. */
 export type NoteFigures = { [Figure in keyof TextCounts]: TextCounts[Figure] | null };
+
+/** What a page is measured in. */
+export type PageUnit = 'words' | 'characters';
 
 /** Which rule produced a region. */
 export type RegionMode = 'heading' | 'note' | 'sentinel';
@@ -41,6 +70,13 @@ export type RegionResult =
 
 /** The kind of a text segment: prose, fenced code, or a `wordcount` block. */
 export type SegmentKind = 'prose' | 'code' | 'wordcount';
+
+/**
+ * A session note's region counted every way at the start of the session: one
+ * entry for each choice of include code blocks, footnotes and embeds, keyed as
+ * `choiceKey` gives it. An entry is null when the region was missing.
+ */
+export type SessionBaselines = Record<string, TextCounts | null>;
 
 /** Whether characters are counted with Markdown syntax removed or kept. */
 export type TextForm = 'plain' | 'formatted';
@@ -247,10 +283,11 @@ export interface PanelControllerDeps {
 	now(): number;
 	/**
 	 * Counts a note's region: the note at `path`, or the active note when
-	 * omitted, with `counting` in place of the current settings when given.
-	 * Null when there is no such note.
+	 * omitted. Null when there is no such note.
 	 */
 	readNote(path?: string): Promise<NoteInfo | null>;
+	/** Counts the note at `path` every way, for a session starting on it. Null when there is no such note. */
+	readBaselines(path: string): Promise<SessionBaselines | null>;
 	store: Store;
 	/** Calls `handler` whenever the active note, its text or a setting changes. Returns the stop function. */
 	watchNotes(handler: () => void): () => void;
@@ -262,6 +299,8 @@ export interface PanelInput {
 	/** The note the session is bound to, with its current count, or null when unbound. */
 	bound: NoteInfo | null;
 	now: number;
+	/** The counting options the notes are counted with. */
+	options: CountOptions;
 	timer: TimerState;
 }
 
@@ -336,11 +375,18 @@ export interface SavedData extends WordCensusSettings {
 
 /** The note a session measures its words against. */
 export interface SessionBinding {
-	/** The note's character figures when the session started. Absent when they were not read. */
-	baselineCharacters?: CharacterCounts;
+	/**
+	 * The region's figures when the session started, for every choice of what
+	 * to include. Absent in a session saved by 1.0.x.
+	 */
+	baselines?: SessionBaselines;
+	/**
+	 * The region's word count when a session saved by 1.0.x started, or null
+	 * when the region was missing. Used whatever the choices, and only when
+	 * `baselines` is absent.
+	 */
+	baselineWords?: number | null;
 	path: string;
-	/** The note's region word count when the session started, or null when the region was missing. */
-	baselineWords: number | null;
 }
 
 /** What a session reported when its note was deleted and it ended. */
@@ -361,8 +407,9 @@ export interface SessionRun extends Run {
 
 /** The note a session is asked to start on. */
 export interface SessionStart {
+	/** The note's region counted every way, now. */
+	baselines: SessionBaselines;
 	path: string;
-	snapshot: RegionSnapshot;
 }
 
 export interface SessionStats {
@@ -389,7 +436,7 @@ export interface SessionTracker {
 
 /** What a session tracker needs from the rest of the plugin. */
 export interface SessionTrackerDeps {
-	/** Counts the note at `path` with the session's counting settings, or the current ones. Null when there is no such note. */
+	/** Counts the note at `path` with the current settings. Null when there is no such note. */
 	read(path: string): Promise<NoteInfo | null>;
 	store: Store;
 	/** Calls `handler` whenever the session's note, its text or a setting changes. Returns the stop function. */
@@ -519,14 +566,20 @@ export interface WatcherSources {
 }
 
 export interface WordCensusSettings extends CountOptions {
+	/** Characters on a page, when a page is measured in characters. Whole, at least 1. */
+	charactersPerPage: number;
 	/** Length of a new countdown, in minutes. */
 	defaultCountdownMinutes: number;
 	/** Count under this heading when a note has no sentinels. Blank means none. */
 	heading: string;
 	/** Keep the timer's state across restarts. */
 	keepTimerState: boolean;
+	/** What a page is measured in. */
+	pageUnit: PageUnit;
 	/** Show the word count in the status bar. Desktop only. */
 	showStatusBar: boolean;
+	/** Words on a page, when a page is measured in words. Whole, at least 1. */
+	wordsPerPage: number;
 }
 
 /** The slice of `Intl.Segmenter` that this module needs. */

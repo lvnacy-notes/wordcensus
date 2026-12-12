@@ -27,7 +27,7 @@ It's built for people who keep notes, outlines and drafts in the same file and w
 - **Under a heading.** Name a heading and Word Census counts everything beneath it, subheadings included, until the next heading of the same or a higher level. Set one heading globally in the settings, or override it for a single note with a `word-count-heading` property or a `heading:` line in a `wordcount` block in that note. A block's heading wins over the property, which wins over the setting, and the status bar and sidebar follow it.
 - **Whole note.** With neither in place, the whole note is counted.
 
-Markers take precedence over a heading. A heading that can't be found shows "Heading not found" instead of quietly counting the whole note.
+Markers take precedence over a heading. A heading that can't be found shows "Region not found" instead of quietly counting the whole note.
 
 ### What counts as a word
 
@@ -46,6 +46,8 @@ Open it with the **Open word count panel** command. It shows the region's count 
 - **Stopwatch** for elapsed time.
 - **Countdown** that stops at zero and tells you it's finished. The default length is configurable.
 - **Session** that binds to the note you start it in and tracks words written and words per minute, counting only the time it was running. It follows the note if you rename or move it. If the note is deleted, the session ends and keeps its final figures until you reset it.
+
+  A session counts its note with the settings and region in effect, so its figures can jump when the region changes mid-session, for example when you add a `wordcount` block with a `heading:` line. Changing which text is included (code blocks, footnotes, embeds) changes "Region words" but not "Words written": that figure only counts what has been written since the session started. While the region can't be found, the session's figures show `—` and counts resume when it is found again.
 
 Elapsed time comes from timestamps, so timers stay accurate when a mobile app is in the background. Timers can optionally be kept across restarts; a timer that was running comes back paused.
 
@@ -98,7 +100,7 @@ Markers beat every heading. Among headings, the most specific wins: block, then 
 
 The exception is a `wordcount` block's own count. It always counts under its own `heading:`, even when the note has markers, so it can differ from the status bar and sidebar.
 
-If the chosen heading isn't in the note, Word Census shows "Heading not found" and does not fall back to a lower step.
+If the chosen heading isn't in the note, Word Census shows "Region not found" and does not fall back to a lower step.
 
 ## Installation
 

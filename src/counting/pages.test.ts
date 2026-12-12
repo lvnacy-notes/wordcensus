@@ -1,4 +1,4 @@
-/** @file Tests the page estimate. */
+/** @file Tests the page estimate, for words and for characters. */
 
 import {
 	describe,
@@ -33,8 +33,18 @@ describe('estimatePages', () => {
 			1000,
 			300,
 			4
+		],
+		[
+			1500,
+			1500,
+			1
+		],
+		[
+			1501,
+			1500,
+			2
 		]
-	])('turns %i words at %i per page into %i pages', (words, perPage, pages) => {
-		expect(estimatePages(words, perPage)).toBe(pages);
+	])('turns %i into %i-per-page pages: %i', (amount, perPage, pages) => {
+		expect(estimatePages(amount, perPage)).toBe(pages);
 	});
 });

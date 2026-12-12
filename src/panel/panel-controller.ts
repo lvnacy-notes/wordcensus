@@ -5,19 +5,15 @@
  * Obsidian arrives through `PanelControllerDeps`.
  */
 
-import { snapshotOf } from '../counting/note-count';
 import { createPanel } from '../panel/panel';
 import { buildPanelModel } from '../panel/panel-model';
+import { isRunning, selectedRun } from '../timer/timer';
 import {
 	MINUTE_MS,
-	isRunning,
-	selectedRun
-} from '../timer/timer';
-import type {
-	NoteInfo,
-	Panel,
-	PanelController,
-	PanelControllerDeps
+	type NoteInfo,
+	type Panel,
+	type PanelController,
+	type PanelControllerDeps
 } from '../types';
 
 /**
@@ -41,6 +37,7 @@ export function createPanelController(deps: PanelControllerDeps): PanelControlle
 			active,
 			bound,
 			now: deps.now(),
+			options: store.settings,
 			timer: store.timer
 		}));
 	};
@@ -78,9 +75,10 @@ export function createPanelController(deps: PanelControllerDeps): PanelControlle
 			return;
 		}
 		await refresh();
-		driver.start(active === null
+		const baselines = active === null ? null : await deps.readBaselines(active.path);
+		driver.start(active === null || baselines === null
 			? undefined
-			: { path: active.path,snapshot: snapshotOf(active.count) });
+			: { baselines, path: active.path });
 		await refresh();
 	};
 
