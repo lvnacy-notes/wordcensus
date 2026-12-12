@@ -12,13 +12,14 @@ import {
 	startTimer,
 	tickTimer
 } from '../timer/timer';
-import { buildNoteCount } from '../test/fakes';
-import type {
-	NoteCount,
-	NoteInfo,
-	PanelInput,
-	TimerMode,
-	TimerState
+import { buildBaselines, buildNoteCount } from '../test/fakes';
+import {
+	DEFAULT_COUNT_OPTIONS,
+	type NoteCount,
+	type NoteInfo,
+	type PanelInput,
+	type TimerMode,
+	type TimerState
 } from '../types';
 
 const T0 = 1_000_000;
@@ -41,6 +42,7 @@ function buildInput(mode: TimerMode, overrides: Partial<PanelInput> = {}): Panel
 		active: buildNote(),
 		bound: null,
 		now: T0,
+		options: DEFAULT_COUNT_OPTIONS,
 		timer: { ...createTimer(), mode },
 		...overrides
 	};
@@ -138,6 +140,60 @@ describe('buildPanelModel', () => {
 			]);
 		});
 
+		it('shows Words written against the baseline taken with the options in effect', () => {
+			const timer = startTimer(
+				{ ...createTimer(), mode: 'session' },
+				T0,
+				{ baselines: buildBaselines(1000, { '110': 1500 }), path: 'novel.md' }
+			);
+
+			const model = buildPanelModel(buildInput('session', {
+				active: buildNote({ words: 1100 }, 'novel.md'),
+				bound: buildNote({ words: 1100 }, 'novel.md'),
+				now: T0 + 2 * MINUTE,
+				timer
+			}));
+
+			expect(model.rows).toContainEqual({ label: 'Words written', value: '+100' });
+			expect(model.rows).toContainEqual({ label: 'Region words', value: '1100' });
+		});
+
+		it('moves Region words and not Words written when code blocks are included', () => {
+			const timer = startTimer(
+				{ ...createTimer(), mode: 'session' },
+				T0,
+				{ baselines: buildBaselines(1000, { '110': 1500 }), path: 'novel.md' }
+			);
+
+			const model = buildPanelModel(buildInput('session', {
+				active: buildNote({ words: 1600 }, 'novel.md'),
+				bound: buildNote({ words: 1600 }, 'novel.md'),
+				now: T0 + 2 * MINUTE,
+				options: { ...DEFAULT_COUNT_OPTIONS, includeCodeBlocks: true },
+				timer
+			}));
+
+			expect(model.rows).toContainEqual({ label: 'Words written', value: '+100' });
+			expect(model.rows).toContainEqual({ label: 'Region words', value: '1600' });
+		});
+
+		it('shows dashes for the figures of a session whose region was missing at the start', () => {
+			const timer = startTimer(
+				{ ...createTimer(), mode: 'session' },
+				T0,
+				{ baselines: buildBaselines(null), path: 'novel.md' }
+			);
+
+			const model = buildPanelModel(buildInput('session', {
+				bound: buildNote({ words: 50 }, 'novel.md'),
+				now: T0 + MINUTE,
+				timer
+			}));
+
+			expect(model.rows).toContainEqual({ label: 'Words written', value: '—' });
+			expect(model.rows).toContainEqual({ label: 'Words per minute', value: '—' });
+		});
+
 		it('rounds the rate to a whole number', () => {
 			const bound = buildNote({ words: 200 }, 'novel.md');
 			const timer = startTimer(
@@ -177,7 +233,8 @@ describe('buildPanelModel', () => {
 				running,
 				'drafts/novel.md',
 				T0 + 2 * MINUTE,
-				160
+				160,
+				DEFAULT_COUNT_OPTIONS
 			);
 
 			const model = buildPanelModel(buildInput('session', {
@@ -207,7 +264,8 @@ describe('buildPanelModel', () => {
 				running,
 				'novel.md',
 				T0 + MINUTE,
-				null
+				null,
+				DEFAULT_COUNT_OPTIONS
 			);
 
 			const model = buildPanelModel(buildInput('session', { bound: null, timer }));

@@ -15,46 +15,28 @@
  * `setCountdownDuration`) return the very same object when nothing changes.
  */
 
+import { choiceKey } from '../counting/choices';
 import { isRecord } from '../guards';
 import { isWithin } from '../paths';
-import type {
-	CharacterCounts,
-	CountdownRun,
-	Run,
-	SessionBinding,
-	SessionResult,
-	SessionRun,
-	SessionStats,
-	TimerMode,
-	TimerState
+import {
+	DEFAULT_COUNTDOWN_MS,
+	INCLUDE_CHOICES,
+	MAX_COUNTDOWN_MS,
+	MIN_COUNTDOWN_MS,
+	MINUTE_MS,
+	TIMER_MODES,
+	type CharacterCounts,
+	type CountdownRun,
+	type CountOptions,
+	type Run,
+	type SessionBaselines,
+	type SessionBinding,
+	type SessionResult,
+	type SessionRun,
+	type SessionStats,
+	type TextCounts,
+	type TimerState
 } from '../types';
-
-/******************************************************************************
- * Declared Variables and Constants
- *****************************************************************************/
-
-/** Milliseconds in a minute. */
-export const MINUTE_MS = 60_000;
-
-/** The countdown length of a new timer, in milliseconds. */
-export const DEFAULT_COUNTDOWN_MS = 25 * MINUTE_MS;
-
-/** The longest allowed countdown, in milliseconds. */
-export const MAX_COUNTDOWN_MS = 24 * 60 * MINUTE_MS;
-
-/** The shortest allowed countdown, in milliseconds. */
-export const MIN_COUNTDOWN_MS = 1000;
-
-/** Every timer mode, in display order. */
-export const TIMER_MODES: readonly TimerMode[] = [
-	'stopwatch',
-	'countdown',
-	'session'
-];
-
-/******************************************************************************
- * Functions
- *****************************************************************************/
 
 /**
  * Starts a run if it is not already running.
@@ -121,13 +103,15 @@ export function elapsedMs(run: Run, now: number): number {
  * @param path - The path of the deleted note or folder.
  * @param now - The current time in milliseconds.
  * @param currentWords - The note's last known count, or `null` if there is none.
+ * @param options - The counting options the last count was made with.
  * @returns The new state, or `state` itself when the session is not affected.
  */
 export function endSession(
 	state: TimerState,
 	path: string,
 	now: number,
-	currentWords: number | null
+	currentWords: number | null,
+	options: CountOptions
 ): TimerState {
 	const { binding } = state.session;
 	if (binding === null || !isWithin(binding.path, path)) {
@@ -136,7 +120,8 @@ export function endSession(
 	const stats = sessionStats(
 		state,
 		now,
-		currentWords
+		currentWords,
+		options
 	);
 	return {...state, session: {
 		accumulatedMs: stats.elapsedMs,
@@ -366,16 +351,40 @@ function restoreBinding(value: unknown): SessionBinding | null {
 	if (!isRecord(value)) {
 		return null;
 	}
-	const { path, baselineWords } = value;
-	if (typeof path !== 'string' || path === '' || !(baselineWords === null || isCount(baselineWords))) {
+	const { baselineWords, path } = value;
+	if (typeof path !== 'string' || path === '') {
 		return null;
 	}
-	const baselineCharacters = restoreCharacters(value.baselineCharacters);
-	return {
-		baselineWords,
-		path,
-		...(baselineCharacters === null ? {} : { baselineCharacters })
-	};
+	const baselines = restoreBaselines(value.baselines);
+	if (baselines !== null) {
+		return { baselines, path };
+	}
+	return baselineWords === null || isCount(baselineWords)
+		? { baselineWords, path }
+		: null;
+}
+
+/**
+ * Restores a session's baselines from saved data.
+ *
+ * @param value - The saved baselines, of any shape.
+ * @returns The baselines, or `null` unless there is a valid entry for every choice of what to include.
+ */
+function restoreBaselines(value: unknown): SessionBaselines | null {
+	if (!isRecord(value)) {
+		return null;
+	}
+	const baselines: SessionBaselines = {};
+	for (const choice of INCLUDE_CHOICES) {
+		const key = choiceKey(choice);
+		const entry = value[key];
+		const counts = entry === null ? null : restoreCounts(entry);
+		if (entry !== null && counts === null) {
+			return null;
+		}
+		baselines[key] = counts;
+	}
+	return baselines;
 }
 
 /**
@@ -406,6 +415,20 @@ function restoreCharacters(value: unknown): CharacterCounts | null {
 		charactersFormattedNoSpaces,
 		charactersNoSpaces
 	};
+}
+
+/**
+ * Restores a region's figures from saved data.
+ *
+ * @param value - The saved figures, of any shape.
+ * @returns The words and the four character figures, or `null` unless every one is valid.
+ */
+function restoreCounts(value: unknown): TextCounts | null {
+	const characters = restoreCharacters(value);
+	if (characters === null || !isRecord(value) || !isCount(value.words)) {
+		return null;
+	}
+	return { ...characters, words: value.words };
 }
 
 /**
@@ -520,6 +543,22 @@ export function selectedRun(state: TimerState): Run {
 }
 
 /**
+ * Gets the word baseline of a session for one choice of what to include.
+ *
+ * @param binding - The session's binding, or `null` when it has none.
+ * @param options - The counting options in effect.
+ * @returns The words in the region at the start counted with `options`.
+ */
+function wordBaseline(binding: SessionBinding | null, options: CountOptions): number | null {
+	if (binding === null) {
+		return null;
+	}
+	return binding.baselines === undefined
+		? binding.baselineWords ?? null
+		: binding.baselines[choiceKey(options)]?.words ?? null;
+}
+
+/**
  * Computes words written and the writing rate for the session.
  *
  * The rate uses running time only, so time spent paused never lowers it, and
@@ -532,16 +571,18 @@ export function selectedRun(state: TimerState): Run {
  * @param state - The timer state.
  * @param now - The current time in milliseconds.
  * @param currentWords - The bound note's current region count, or `null`.
+ * @param options - The counting options `currentWords` was counted with. The baseline taken with the same options is the one measured against.
  * @returns The elapsed time, words written, and words per minute.
  */
 export function sessionStats(
 	state: TimerState,
 	now: number,
-	currentWords: number | null
+	currentWords: number | null,
+	options: CountOptions
 ): SessionStats {
 	const { session } = state;
 	const elapsed = elapsedMs(session, now);
-	const baseline = session.binding?.baselineWords ?? null;
+	const baseline = wordBaseline(session.binding, options);
 	if (baseline === null || currentWords === null) {
 		return {
 			elapsedMs: elapsed,

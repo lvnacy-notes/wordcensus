@@ -9,10 +9,12 @@ import {
 	type App
 } from 'obsidian';
 import { findBlockHeading } from '../block/block-model';
+import { countChoices } from '../counting/choices';
 import { describeNote } from '../counting/note-count';
 import type {
 	NoteInfo,
 	NoteText,
+	SessionBaselines,
 	Store
 } from '../types';
 
@@ -57,6 +59,26 @@ export async function readNote(
 	return note === null
 		? null
 		: describeNote(note, store.settings);
+}
+
+/**
+ * Counts the region of the note at `path` once for each choice of what to
+ * include, as a session needs at its start.
+ *
+ * @param app - The Obsidian application instance.
+ * @param store - The settings store supplying the heading.
+ * @param path - The note's vault path.
+ * @returns The figures for each choice, or `null` when there is no such Markdown note.
+ */
+export async function readBaselines(
+	app: App,
+	store: Store,
+	path: string
+): Promise<SessionBaselines | null> {
+	const note = await readNoteText(app, path);
+	return note === null
+		? null
+		: countChoices(note, store.settings);
 }
 
 /**

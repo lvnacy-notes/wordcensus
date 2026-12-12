@@ -8,6 +8,7 @@ import { freezeTimer, isCountdownFinished } from './timer';
 import { createTimerDriver } from './timer-driver';
 import type { Store, TimerDriver } from '../types';
 import {
+	buildBaselines,
 	buildSnapshot,
 	fakeEnvironment,
 	fakePersistence
@@ -160,7 +161,7 @@ describe('createTimerDriver', () => {
 	});
 
 	describe('a note being moved or deleted', () => {
-		const NOTE = { path: 'Drafts/Draft.md',snapshot: buildSnapshot(100) };
+		const NOTE = { baselines: buildBaselines(100), path: 'Drafts/Draft.md' };
 
 		it('follows the session\'s note when its folder is renamed, and saves', async () => {
 			const {
@@ -174,7 +175,7 @@ describe('createTimerDriver', () => {
 
 			driver.rebind('Drafts', 'Novel');
 
-			expect(store.timer.session.binding).toMatchObject({ baselineWords: 100, path: 'Novel/Draft.md' });
+			expect(store.timer.session.binding).toMatchObject({ baselines: buildBaselines(100), path: 'Novel/Draft.md' });
 			expect(saved.length).toBe(savesBefore + 1);
 		});
 
@@ -215,6 +216,21 @@ describe('createTimerDriver', () => {
 			});
 			expect(environment.notices).toEqual(['Word Census: the session\'s note was deleted, so the session has ended.']);
 			expect(environment.cancelled).toBe(1);
+		});
+
+		it('measures the final figures against the baseline for the settings in effect', async () => {
+			const {
+				driver,
+				environment,
+				store
+			} = await buildHarness({ includeCodeBlocks: true });
+			driver.selectMode('session');
+			driver.start({ baselines: buildBaselines(100, { '110': 600 }), path: 'Drafts/Draft.md' });
+			environment.notes.set('Drafts/Draft.md', buildSnapshot(640));
+
+			driver.endSession('Drafts/Draft.md');
+
+			expect(store.timer.session.result?.wordsWritten).toBe(40);
 		});
 
 		it('tells subscribers when the session ends', async () => {

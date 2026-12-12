@@ -6,7 +6,7 @@ import {
 	type Plugin
 } from 'obsidian';
 import { buildInvokeCommand as buildOpenPanelCommand } from './commands/open-panel';
-import { readNote } from './obsidian/note-source';
+import { readBaselines, readNote } from './obsidian/note-source';
 import { BLOCK_LANGUAGE, buildProcessor } from './obsidian/processor';
 import { WordCensusSettingTab } from './obsidian/SettingsTab';
 import { buildStatusBar } from './obsidian/status-bar';
@@ -23,6 +23,7 @@ import {
 	type NoteWatcher,
 	type PanelController,
 	type Runtime,
+	type SessionBaselines,
 	type SessionTracker,
 	type StatusBarController,
 	type Store,
@@ -32,6 +33,9 @@ import { createNoteWatcher } from './watcher/note-watcher';
 
 /** Counts the note at a path, or the active note when omitted. */
 type ReadNote = (path?: string) => Promise<NoteInfo | null>;
+
+/** Counts the note at a path every way, as a session needs at its start. */
+type ReadBaselines = (path: string) => Promise<SessionBaselines | null>;
 
 /**
  * Lists the path of the session's note for a watcher.
@@ -51,17 +55,20 @@ function boundPaths(store: Store): string[] {
  * @param driver - The timer driver.
  * @param watcher - The shared note watcher.
  * @param read - Counts the note at a path, or the active note when omitted.
+ * @param baselines - Counts the note at a path every way, for a session starting on it.
  * @returns The panel controller.
  */
 function buildController(
 	store: Store,
 	driver: TimerDriver,
 	watcher: NoteWatcher,
-	read: ReadNote
+	read: ReadNote,
+	baselines: ReadBaselines
 ): PanelController {
 	return createPanelController({
 		driver,
 		now: Date.now,
+		readBaselines: baselines,
 		readNote: read,
 		store,
 		// Watches the active note and the session's note.
@@ -132,6 +139,11 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 		store,
 		path
 	);
+	const baselines: ReadBaselines = (path) => readBaselines(
+		plugin.app,
+		store,
+		path
+	);
 	const tracker = createSessionTracker({
 		read,
 		store,
@@ -152,7 +164,8 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 		store,
 		driver,
 		watcher,
-		read
+		read,
+		baselines
 	)));
 	plugin.registerMarkdownCodeBlockProcessor(BLOCK_LANGUAGE, buildProcessor(
 		plugin.app,

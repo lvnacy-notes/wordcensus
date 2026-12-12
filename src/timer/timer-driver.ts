@@ -19,7 +19,6 @@ import {
 } from './timer';
 import type {
 	DriverEnvironment,
-	SessionBinding,
 	SessionStart,
 	Store,
 	TimerDriver,
@@ -46,25 +45,6 @@ const TICK_MS = 1000;
 /******************************************************************************
  * Functions
 ******************************************************************************/
-
-/**
- * Builds the binding for a session starting on a note.
- *
- * @param request - The note, with its figures now.
- * @returns The note's path and the baselines, which are null or absent when its region is missing.
- */
-function bindingFor(request: SessionStart): SessionBinding {
-	const { counts } = request.snapshot;
-	if (counts === null) {
-		return { baselineWords: null, path: request.path };
-	}
-	const { words, ...baselineCharacters } = counts;
-	return {
-		baselineCharacters,
-		baselineWords: words,
-		path: request.path
-	};
-}
 
 /**
  * Creates the driver for the store's timer. Call `begin` to start ticking and
@@ -158,7 +138,8 @@ export function createTimerDriver(store: Store, environment: DriverEnvironment):
 				before,
 				path,
 				environment.now(),
-				environment.snapshot(binding.path)?.counts?.words ?? null
+				environment.snapshot(binding.path)?.counts?.words ?? null,
+				store.settings
 			);
 			if (after !== before) {
 				environment.notify(SESSION_ENDED_MESSAGE);
@@ -194,7 +175,7 @@ export function createTimerDriver(store: Store, environment: DriverEnvironment):
 			commit(startTimer(
 				store.timer,
 				environment.now(),
-				request === undefined ? undefined : bindingFor(request)
+				request
 			));
 		},
 		/** Calls `listener` after each change; returns a function that unsubscribes it. */

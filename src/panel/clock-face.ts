@@ -4,11 +4,11 @@
  * DOM APIs.
  */
 
-import { MINUTE_MS } from '../timer/timer';
-import type {
-	ClockFace,
-	ClockModel,
-	HandAngles
+import {
+	MINUTE_MS,
+	type ClockFace,
+	type ClockModel,
+	type HandAngles
 } from '../types';
 
 /******************************************************************************
