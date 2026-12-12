@@ -121,13 +121,13 @@ describe('createBlockController', () => {
 		expect(text(host, '.wordcensus-block-detail')).toBe('Under “Chapter 3”');
 	});
 
-	it('says so when the heading is not in the note', async () => {
+	it('says the region was not found when the heading is not in the note', async () => {
 		const { controller, host } = await buildSetup({ heading: 'Nowhere' });
 
 		controller.open(host);
 		await flush();
 
-		expect(text(host, '.wordcensus-block-count')).toBe('Heading not found');
+		expect(text(host, '.wordcensus-block-count')).toBe('Region not found');
 	});
 
 	it('says so when the note cannot be read', async () => {

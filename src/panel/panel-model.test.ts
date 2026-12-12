@@ -12,6 +12,7 @@ import {
 	startTimer,
 	tickTimer
 } from '../timer/timer';
+import { buildNoteCount } from '../test/fakes';
 import type {
 	NoteCount,
 	NoteInfo,
@@ -24,14 +25,7 @@ const T0 = 1_000_000;
 const MINUTE = 60_000;
 
 function buildCount(overrides: Partial<NoteCount> = {}): NoteCount {
-	return {
-		heading: null,
-		headingFound: true,
-		mode: 'note',
-		pairs: 0,
-		words: 120,
-		...overrides
-	};
+	return buildNoteCount({ words: 120, ...overrides });
 }
 
 function buildNote(overrides: Partial<NoteCount> = {}, path = 'a.md'): NoteInfo {

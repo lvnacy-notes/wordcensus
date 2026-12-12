@@ -2,6 +2,30 @@
  * Exported types and interfaces shared across the plugin's modules.
  */
 
+/******************************************************************************
+ * Declared Variables
+ *****************************************************************************/
+
+/** The counting options used for any option not passed to `countWords`. */
+export const DEFAULT_COUNT_OPTIONS: Readonly<CountOptions> = Object.freeze({
+	includeCodeBlocks: false,
+	includeFootnotes: true,
+	includeEmbeds: false
+});
+
+/** The view type registered for the panel. */
+export const VIEW_TYPE = 'wordcensus-panel';
+
+/******************************************************************************
+ * Types
+ *****************************************************************************/
+
+/** The figures of a region, each null when they cannot be read. */
+export type NoteFigures = { [Figure in keyof TextCounts]: TextCounts[Figure] | null };
+
+/** Which rule produced a region. */
+export type RegionMode = 'heading' | 'note' | 'sentinel';
+
 export type RegionResult =
 	| { mode: 'note'; text: string }
 	| {
@@ -15,7 +39,17 @@ export type RegionResult =
 		found: boolean
 	};
 
+/** The kind of a text segment: prose, fenced code, or a `wordcount` block. */
+export type SegmentKind = 'prose' | 'code' | 'wordcount';
+
+/** Whether characters are counted with Markdown syntax removed or kept. */
+export type TextForm = 'plain' | 'formatted';
+
 export type TimerMode = 'stopwatch' | 'countdown' | 'session';
+
+/******************************************************************************
+ * Interfaces
+ *****************************************************************************/
 
 /** Shows a `wordcount` code block's count in a host element and keeps it current. */
 export interface BlockController {
@@ -39,6 +73,18 @@ export interface BlockControllerDeps {
 export interface BlockOptions {
 	/** The heading this block counts under, or null to count the note's own region. */
 	heading: string | null;
+}
+
+/** The four character figures of a region. */
+export interface CharacterCounts {
+	/** Characters with Markdown syntax removed, spaces included. */
+	characters: number;
+	/** Characters with Markdown syntax kept, spaces included. */
+	charactersFormatted: number;
+	/** Characters with Markdown syntax kept, without whitespace. */
+	charactersFormattedNoSpaces: number;
+	/** Characters with Markdown syntax removed, without whitespace. */
+	charactersNoSpaces: number;
 }
 
 /** An analog clock face that can be redrawn. */
@@ -92,6 +138,8 @@ export interface DriverEnvironment {
 	onForeground(handler: () => void): void;
 	/** Calls `handler` every `intervalMs` until the returned function is called. */
 	schedule(handler: () => void, intervalMs: number): () => void;
+	/** The latest figures of the session's note at `path`, or null when they have not been read. */
+	snapshot(path: string): RegionSnapshot | null;
 }
 
 /** Hand rotations in degrees clockwise from twelve o'clock. */
@@ -107,25 +155,31 @@ export interface HeadingRegion {
 	text: string;
 }
 
-/** The last word count seen for the session's note. */
+/** The latest figures read for the session's note. */
 export interface LastCounts {
-	/** Notes the count of `note` if it is the session's note, and returns `note` unchanged. */
-	observe(note: NoteInfo | null): NoteInfo | null;
-	/** The last count seen for the note at `path`, or null if none was seen. */
-	recall(path: string): number | null;
+	/** Follows the remembered note when it, or a folder holding it, is moved or renamed. */
+	move(oldPath: string, newPath: string): void;
+	/** The figures remembered for the note at `path`, or null if none are. */
+	recall(path: string): RegionSnapshot | null;
+	/** Remembers the figures of the note at `path`, replacing any held before. */
+	remember(path: string, snapshot: RegionSnapshot): void;
 }
 
-/** The result of counting one note's region. */
-export interface NoteCount {
+/**
+ * The result of counting one note's region. Every figure is null when the
+ * region is missing.
+ */
+export interface NoteCount extends NoteFigures {
 	/** The heading counted under, or null outside heading mode. */
 	heading: string | null;
 	/** False when a configured heading matched nothing. Always true outside heading mode. */
 	headingFound: boolean;
+	/** The markers that bound the region. */
+	markers: RegionMarkers;
 	/** Which rule produced the region. */
-	mode: 'heading' | 'note' | 'sentinel';
+	mode: RegionMode;
 	/** Number of start and end marker pairs, or zero outside sentinel mode. */
 	pairs: number;
-	words: number;
 }
 
 /** A note, with the count of its region. */
@@ -191,7 +245,11 @@ export interface PanelController {
 export interface PanelControllerDeps {
 	driver: TimerDriver;
 	now(): number;
-	/** Counts a note's region: the note at `path`, or the active note when omitted. Null when there is none. */
+	/**
+	 * Counts a note's region: the note at `path`, or the active note when
+	 * omitted, with `counting` in place of the current settings when given.
+	 * Null when there is no such note.
+	 */
 	readNote(path?: string): Promise<NoteInfo | null>;
 	store: Store;
 	/** Calls `handler` whenever the active note, its text or a setting changes. Returns the stop function. */
@@ -238,6 +296,24 @@ export interface RegionConfig {
 	heading?: string | null;
 }
 
+/** How many sentinel markers are in effect. */
+export interface RegionMarkers {
+	/** End markers that close a region. */
+	ends: number;
+	/** Start markers that open a region. */
+	starts: number;
+}
+
+/** The figures of a region as they stood at one moment. */
+export interface RegionSnapshot {
+	/** Null when the region is missing. */
+	counts: TextCounts | null;
+	/** The heading counted under, or null outside heading mode. */
+	heading: string | null;
+	markers: RegionMarkers;
+	mode: RegionMode;
+}
+
 /** The time-keeping core shared by every mode. */
 export interface Run {
 	/** Milliseconds accumulated before the current stretch began. */
@@ -260,9 +336,11 @@ export interface SavedData extends WordCensusSettings {
 
 /** The note a session measures its words against. */
 export interface SessionBinding {
+	/** The note's character figures when the session started. Absent when they were not read. */
+	baselineCharacters?: CharacterCounts;
 	path: string;
-	/** The note's region word count when the session started. */
-	baselineWords: number;
+	/** The note's region word count when the session started, or null when the region was missing. */
+	baselineWords: number | null;
 }
 
 /** What a session reported when its note was deleted and it ended. */
@@ -281,12 +359,41 @@ export interface SessionRun extends Run {
 	result: SessionResult | null;
 }
 
+/** The note a session is asked to start on. */
+export interface SessionStart {
+	path: string;
+	snapshot: RegionSnapshot;
+}
+
 export interface SessionStats {
 	elapsedMs: number;
 	/** Net words since the session started (negative if text was removed), or null for an unbound session. */
 	wordsWritten: number | null;
 	/** Words per minute of running time, or null for an unbound session. */
 	wordsPerMinute: number | null;
+}
+
+/** Keeps the latest figures of the session's note in memory. */
+export interface SessionTracker {
+	/** Reads the session's note now and whenever notes change. */
+	begin(): void;
+	/** Stops following changes. */
+	end(): void;
+	/** Follows the note when it, or a folder holding it, is moved or renamed. */
+	move(oldPath: string, newPath: string): void;
+	/** The latest figures read for the note at `path`, or null if none were. */
+	snapshot(path: string): RegionSnapshot | null;
+	/** Reads the note again if the session has moved to a different one. */
+	sync(): void;
+}
+
+/** What a session tracker needs from the rest of the plugin. */
+export interface SessionTrackerDeps {
+	/** Counts the note at `path` with the session's counting settings, or the current ones. Null when there is no such note. */
+	read(path: string): Promise<NoteInfo | null>;
+	store: Store;
+	/** Calls `handler` whenever the session's note, its text or a setting changes. Returns the stop function. */
+	watch(handler: () => void): () => void;
 }
 
 /** The text and tooltip the status bar item shows. */
@@ -334,6 +441,27 @@ export interface Store {
 	updateSettings(change: Partial<WordCensusSettings>): Promise<void>;
 }
 
+/** Everything counted in a region. */
+export interface TextCounts extends CharacterCounts {
+	words: number;
+}
+
+/** A run of text of one kind. */
+export interface TextSegment {
+	/** The opening and closing fence lines of a code segment; empty for prose. */
+	fences: string[];
+	kind: SegmentKind;
+	text: string;
+}
+
+/** Text set aside behind placeholders while it is cleaned. */
+export interface TokenStore {
+	/** Stores `value` and returns the placeholder that stands for it. */
+	hold(value: string): string;
+	/** Puts every stored value back in place of its placeholder. */
+	restore(text: string): string;
+}
+
 export interface TimerDriver {
 	/** Checks the timer now and starts watching for the app returning to the foreground. */
 	begin(): void;
@@ -342,16 +470,16 @@ export interface TimerDriver {
 	/**
 	 * Ends the session if its note is at `path` or inside that folder, because
 	 * it was deleted: pauses it, unbinds it and keeps its final figures.
-	 * `currentWords` is the note's last known count, or null if there is none.
 	 */
-	endSession(path: string, currentWords: number | null): void;
+	endSession(path: string): void;
 	pause(): void;
 	/** Follows the session's note when it, or a folder holding it, is moved or renamed. */
 	rebind(oldPath: string, newPath: string): void;
 	reset(): void;
 	selectMode(mode: TimerMode): void;
 	setCountdownDuration(durationMs: number): void;
-	start(binding?: SessionBinding): void;
+	/** Starts or resumes the selected mode. A session starts on `request`'s note the first time. */
+	start(request?: SessionStart): void;
 	/** Calls `listener` after every tick and every state change. Returns the unsubscribe function. */
 	subscribe(this: void, listener: () => void): () => void;
 }

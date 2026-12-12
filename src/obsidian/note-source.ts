@@ -9,7 +9,7 @@ import {
 	type App
 } from 'obsidian';
 import { findBlockHeading } from '../block/block-model';
-import { countNote } from '../counting/note-count';
+import { describeNote } from '../counting/note-count';
 import type {
 	NoteInfo,
 	NoteText,
@@ -54,18 +54,9 @@ export async function readNote(
 	path?: string
 ): Promise<NoteInfo | null> {
 	const note = await readNoteText(app, path);
-	if (note === null) {
-		return null;
-	}
-	return {
-		count: countNote(
-			note.text,
-			store.settings,
-			note.headingOverride
-		),
-		path: note.path,
-		title: note.title
-	};
+	return note === null
+		? null
+		: describeNote(note, store.settings);
 }
 
 /**

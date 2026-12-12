@@ -5,20 +5,10 @@ import {
 } from 'vitest';
 import { createStatusBarController } from './status-bar-controller';
 import { createStore } from '../settings/store';
-import { fakePersistence } from '../test/fakes';
+import { buildNoteInfo, fakePersistence } from '../test/fakes';
 import type { NoteInfo, StatusBarDisplay } from '../types';
 
-const NOTE: NoteInfo = {
-	count: {
-		heading: null,
-		headingFound: true,
-		mode: 'note',
-		pairs: 0,
-		words: 7
-	},
-	path: 'a.md',
-	title: 'a'
-};
+const NOTE: NoteInfo = buildNoteInfo('a.md', 7);
 
 async function buildHarness(initial: unknown = undefined) {
 	const { persistence } = fakePersistence(initial);

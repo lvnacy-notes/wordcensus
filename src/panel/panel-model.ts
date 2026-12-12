@@ -5,6 +5,7 @@
  */
 
 import { buildSummary } from '../counting/summary';
+import { fileTitle } from '../paths';
 import {
 	MINUTE_MS,
 	elapsedMs,
@@ -18,6 +19,7 @@ import {
 import type {
 	ClockModel,
 	DataRow,
+	NoteInfo,
 	PanelInput,
 	PanelModel,
 	SessionBinding,
@@ -98,7 +100,7 @@ function buildEndedSessionModel(
 			{ label: 'Elapsed', value: formatDuration(elapsed) },
 			{ label: 'Words written', value: formatWordsWritten(result.wordsWritten) },
 			{ label: 'Words per minute', value: formatRate(result.wordsPerMinute) },
-			{ label: 'Region words', value: active === null ? '—' : String(active.count.words) },
+			{ label: 'Region words', value: formatRegionWords(active) },
 			{ label: 'Note', value: `${ fileTitle(result.path) } (deleted)` }
 		],
 		startDisabled: true
@@ -174,7 +176,7 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 		{ label: 'Elapsed', value: formatDuration(stats.elapsedMs) },
 		{ label: 'Words written', value: formatWordsWritten(stats.wordsWritten) },
 		{ label: 'Words per minute', value: formatRate(stats.wordsPerMinute) },
-		{ label: 'Region words', value: active === null ? '—' : String(active.count.words) },
+		{ label: 'Region words', value: formatRegionWords(active) },
 		{ label: 'Note', value: bound?.title ?? boundNoteName(timer.session.binding) }
 	];
 	return {
@@ -188,18 +190,6 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 }
 
 /**
- * Gets a note's name as Obsidian shows it: the file name without its folders
- * or `.md`.
- *
- * @param path - The note's vault path.
- * @returns The note's title.
- */
-function fileTitle(path: string): string {
-	const fileName = path.split('/').pop() ?? path;
-	return fileName.replace(/\.md$/, '');
-}
-
-/**
  * Formats a words-per-minute rate.
  *
  * @param rate - The rate, or `null` when it is unavailable.
@@ -207,6 +197,17 @@ function fileTitle(path: string): string {
  */
 function formatRate(rate: number | null): string {
 	return rate === null ? '—' : String(Math.round(rate));
+}
+
+/**
+ * Formats the active note's region word count.
+ *
+ * @param active - The active note, or `null` when there is none.
+ * @returns The count, or an em dash when there is no note or its region is missing.
+ */
+function formatRegionWords(active: NoteInfo | null): string {
+	const words = active?.count.words ?? null;
+	return words === null ? '—' : String(words);
 }
 
 /**

@@ -4,17 +4,11 @@ import {
 	it
 } from 'vitest';
 import { buildSummary } from './summary';
+import { buildNoteCount } from '../test/fakes';
 import type { NoteCount } from '../types';
 
 function buildCount(overrides: Partial<NoteCount> = {}): NoteCount {
-	return {
-		heading: null,
-		headingFound: true,
-		mode: 'note',
-		pairs: 0,
-		words: 120,
-		...overrides
-	};
+	return buildNoteCount({ words: 120, ...overrides });
 }
 
 describe('buildSummary', () => {
@@ -58,14 +52,14 @@ describe('buildSummary', () => {
 		expect(summary).toEqual({ detail: 'Under “Draft”', headline: '9 words' });
 	});
 
-	it('says a missing heading is missing', () => {
+	it('says a missing region was not found, and which heading was looked for', () => {
 		const summary = buildSummary(buildCount({
 			heading: 'Draft',
 			headingFound: false,
 			mode: 'heading',
-			words: 0
+			words: null
 		}));
 
-		expect(summary).toEqual({ detail: 'No heading “Draft” in this note', headline: 'Heading not found' });
+		expect(summary).toEqual({ detail: 'No heading “Draft” in this note', headline: 'Region not found' });
 	});
 });

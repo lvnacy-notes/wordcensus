@@ -1,5 +1,5 @@
 /** @file Pure logic for a `wordcount` code block: parsing its source and counting its note. */
-import { splitFences } from '../counting/count';
+import { splitFences } from '../counting/segments';
 import { countHeading, countNote } from '../counting/note-count';
 import { FRONTMATTER } from '../counting/markdown-patterns';
 import type {

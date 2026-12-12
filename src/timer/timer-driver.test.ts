@@ -7,7 +7,11 @@ import { createStore } from '../settings/store';
 import { freezeTimer, isCountdownFinished } from './timer';
 import { createTimerDriver } from './timer-driver';
 import type { Store, TimerDriver } from '../types';
-import { fakeEnvironment, fakePersistence } from '../test/fakes';
+import {
+	buildSnapshot,
+	fakeEnvironment,
+	fakePersistence
+} from '../test/fakes';
 import type { FakeEnvironment } from '../test/test-types';
 
 const ONE_MINUTE = 60_000;
@@ -156,7 +160,7 @@ describe('createTimerDriver', () => {
 	});
 
 	describe('a note being moved or deleted', () => {
-		const NOTE = { baselineWords: 100, path: 'Drafts/Draft.md' };
+		const NOTE = { path: 'Drafts/Draft.md',snapshot: buildSnapshot(100) };
 
 		it('follows the session\'s note when its folder is renamed, and saves', async () => {
 			const {
@@ -170,7 +174,7 @@ describe('createTimerDriver', () => {
 
 			driver.rebind('Drafts', 'Novel');
 
-			expect(store.timer.session.binding).toEqual({ baselineWords: 100, path: 'Novel/Draft.md' });
+			expect(store.timer.session.binding).toMatchObject({ baselineWords: 100, path: 'Novel/Draft.md' });
 			expect(saved.length).toBe(savesBefore + 1);
 		});
 
@@ -195,7 +199,9 @@ describe('createTimerDriver', () => {
 			driver.start(NOTE);
 			environment.time += 2 * ONE_MINUTE;
 
-			driver.endSession('Drafts/Draft.md', 160);
+			environment.notes.set('Drafts/Draft.md', buildSnapshot(160));
+
+			driver.endSession('Drafts/Draft.md');
 
 			expect(store.timer.session).toEqual({
 				accumulatedMs: 2 * ONE_MINUTE,
@@ -220,7 +226,7 @@ describe('createTimerDriver', () => {
 				calls += 1;
 			});
 
-			driver.endSession('Drafts', null);
+			driver.endSession('Drafts');
 
 			expect(calls).toBe(1);
 		});
@@ -230,7 +236,7 @@ describe('createTimerDriver', () => {
 			driver.selectMode('session');
 			driver.start(NOTE);
 
-			driver.endSession('Other.md', 160);
+			driver.endSession('Other.md');
 
 			expect(environment.notices).toEqual([]);
 		});

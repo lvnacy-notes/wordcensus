@@ -4,17 +4,11 @@ import {
 	it
 } from 'vitest';
 import { buildStatusContent } from './status-bar-model';
+import { buildNoteCount } from '../test/fakes';
 import type { NoteCount } from '../types';
 
 function count(overrides: Partial<NoteCount>): NoteCount {
-	return {
-		heading: null,
-		headingFound: true,
-		mode: 'note',
-		pairs: 0,
-		words: 142,
-		...overrides
-	};
+	return buildNoteCount({ words: 142, ...overrides });
 }
 
 describe('buildStatusContent', () => {
@@ -30,14 +24,14 @@ describe('buildStatusContent', () => {
 		expect(buildStatusContent(count({}))).toEqual({ text: '142 words', tooltip: 'Whole note' });
 	});
 
-	it('says so when the heading is missing', () => {
+	it('says so when the region is missing, without the region mark', () => {
 		const content = buildStatusContent(count({
 			heading: 'Draft',
 			headingFound: false,
 			mode: 'heading',
-			words: 0
+			words: null
 		}));
 
-		expect(content?.text).toBe('Heading not found');
+		expect(content?.text).toBe('Region not found');
 	});
 });

@@ -20,6 +20,7 @@ import {
 import type {
 	DriverEnvironment,
 	SessionBinding,
+	SessionStart,
 	Store,
 	TimerDriver,
 	TimerMode,
@@ -45,6 +46,25 @@ const TICK_MS = 1000;
 /******************************************************************************
  * Functions
 ******************************************************************************/
+
+/**
+ * Builds the binding for a session starting on a note.
+ *
+ * @param request - The note, with its figures now.
+ * @returns The note's path and the baselines, which are null or absent when its region is missing.
+ */
+function bindingFor(request: SessionStart): SessionBinding {
+	const { counts } = request.snapshot;
+	if (counts === null) {
+		return { baselineWords: null, path: request.path };
+	}
+	const { words, ...baselineCharacters } = counts;
+	return {
+		baselineCharacters,
+		baselineWords: words,
+		path: request.path
+	};
+}
 
 /**
  * Creates the driver for the store's timer. Call `begin` to start ticking and
@@ -128,13 +148,17 @@ export function createTimerDriver(store: Store, environment: DriverEnvironment):
 			listeners.clear();
 		},
 		/** Ends the session if its note is `path` or inside it, notifying the user. */
-		endSession(path: string, currentWords: number | null): void {
+		endSession(path: string): void {
 			const before = store.timer;
+			const { binding } = before.session;
+			if (binding === null) {
+				return;
+			}
 			const after = endSession(
 				before,
 				path,
 				environment.now(),
-				currentWords
+				environment.snapshot(binding.path)?.counts?.words ?? null
 			);
 			if (after !== before) {
 				environment.notify(SESSION_ENDED_MESSAGE);
@@ -165,12 +189,12 @@ export function createTimerDriver(store: Store, environment: DriverEnvironment):
 		setCountdownDuration(durationMs: number): void {
 			commit(setCountdownDuration(store.timer, durationMs));
 		},
-		/** Starts or resumes the selected mode, binding a session to `binding`. */
-		start(binding?: SessionBinding): void {
+		/** Starts or resumes the selected mode, starting a new session on `request`'s note. */
+		start(request?: SessionStart): void {
 			commit(startTimer(
 				store.timer,
 				environment.now(),
-				binding
+				request === undefined ? undefined : bindingFor(request)
 			));
 		},
 		/** Calls `listener` after each change; returns a function that unsubscribes it. */

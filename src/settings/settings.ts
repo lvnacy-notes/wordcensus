@@ -10,7 +10,6 @@
  * `timerFromData` reads the timer back.
  */
 
-import { DEFAULT_COUNT_OPTIONS } from '../counting/count';
 import { isRecord } from '../guards';
 import {
 	DEFAULT_COUNTDOWN_MS,
@@ -21,10 +20,11 @@ import {
 	restoreTimer,
 	setCountdownDuration
 } from '../timer/timer';
-import type {
-	SavedData,
-	TimerState,
-	WordCensusSettings
+import {
+	DEFAULT_COUNT_OPTIONS,
+	type SavedData,
+	type TimerState,
+	type WordCensusSettings
 } from '../types';
 
 /******************************************************************************

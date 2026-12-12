@@ -5,6 +5,7 @@
  * Obsidian arrives through `PanelControllerDeps`.
  */
 
+import { snapshotOf } from '../counting/note-count';
 import { createPanel } from '../panel/panel';
 import { buildPanelModel } from '../panel/panel-model';
 import {
@@ -51,7 +52,7 @@ export function createPanelController(deps: PanelControllerDeps): PanelControlle
 		const { binding } = store.timer.session;
 		let nextBound: NoteInfo | null = null;
 		if (binding !== null) {
-			nextBound = nextActive?.path === binding.path
+			nextBound = nextActive !== null && nextActive.path === binding.path
 				? nextActive
 				: await deps.readNote(binding.path);
 		}
@@ -79,7 +80,7 @@ export function createPanelController(deps: PanelControllerDeps): PanelControlle
 		await refresh();
 		driver.start(active === null
 			? undefined
-			: { baselineWords: active.count.words, path: active.path });
+			: { path: active.path,snapshot: snapshotOf(active.count) });
 		await refresh();
 	};
 

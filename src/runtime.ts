@@ -6,7 +6,6 @@ import {
 	type Plugin
 } from 'obsidian';
 import { buildInvokeCommand as buildOpenPanelCommand } from './commands/open-panel';
-import { VIEW_TYPE } from './obsidian/activateView';
 import { readNote } from './obsidian/note-source';
 import { BLOCK_LANGUAGE, buildProcessor } from './obsidian/processor';
 import { WordCensusSettingTab } from './obsidian/SettingsTab';
@@ -15,19 +14,24 @@ import { WordCensusView } from './obsidian/View';
 import { buildWatcherSources } from './obsidian/watcher-sources';
 import { createPanelController } from './panel/panel-controller';
 import { createStore } from './settings/store';
-import { createLastCounts } from './timer/last-counts';
+import { createSessionTracker } from './timer/session-tracker';
 import { createTimerDriver } from './timer/timer-driver';
-import type {
-	DriverEnvironment,
-	NoteInfo,
-	NoteWatcher,
-	PanelController,
-	Runtime,
-	StatusBarController,
-	Store,
-	TimerDriver
+import {
+	VIEW_TYPE,
+	type DriverEnvironment,
+	type NoteInfo,
+	type NoteWatcher,
+	type PanelController,
+	type Runtime,
+	type SessionTracker,
+	type StatusBarController,
+	type Store,
+	type TimerDriver
 } from './types';
 import { createNoteWatcher } from './watcher/note-watcher';
+
+/** Counts the note at a path, or the active note when omitted. */
+type ReadNote = (path?: string) => Promise<NoteInfo | null>;
 
 /**
  * Lists the path of the session's note for a watcher.
@@ -53,7 +57,7 @@ function buildController(
 	store: Store,
 	driver: TimerDriver,
 	watcher: NoteWatcher,
-	read: (path?: string) => Promise<NoteInfo | null>
+	read: ReadNote
 ): PanelController {
 	return createPanelController({
 		driver,
@@ -69,9 +73,10 @@ function buildController(
  * Builds the timer driver's environment from Obsidian and the browser.
  *
  * @param plugin - The plugin that owns the registered events and intervals.
+ * @param tracker - Holds the session note's latest figures.
  * @returns The notice, clock, visibility, and scheduling hooks.
  */
-function buildDriverEnvironment(plugin: Plugin): DriverEnvironment {
+function buildDriverEnvironment(plugin: Plugin, tracker: SessionTracker): DriverEnvironment {
 	return {
 		notify: (message) => {
 			new Notice(message);
@@ -103,7 +108,8 @@ function buildDriverEnvironment(plugin: Plugin): DriverEnvironment {
 			const id = window.setInterval(handler, intervalMs);
 			plugin.registerInterval(id);
 			return () => window.clearInterval(id);
-		}
+		},
+		snapshot: (path) => tracker.snapshot(path)
 	};
 }
 
@@ -119,31 +125,34 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 	const store = createStore({ load: () => plugin.loadData(), save: (data) => plugin.saveData(data) }, Date.now);
 	await store.load();
 
-	const driver = createTimerDriver(store, buildDriverEnvironment(plugin));
-	driver.begin();
-
-	// One watcher serves the panel, the status bar, and every block.
+	// One watcher serves the panel, the status bar, every block, and the session.
 	const watcher = createNoteWatcher(buildWatcherSources(plugin.app, store));
-	// Remembers the session note's last count.
-	const lastCounts = createLastCounts(() => store.timer.session.binding?.path ?? null);
-	const readObserved = async (path?: string): Promise<NoteInfo | null> => lastCounts.observe(await readNote(
+	const read: ReadNote = (path) => readNote(
 		plugin.app,
 		store,
 		path
-	));
+	);
+	const tracker = createSessionTracker({
+		read,
+		store,
+		watch: (handler) => watcher.watch(handler, { paths: () => boundPaths(store) })
+	});
+	const driver = createTimerDriver(store, buildDriverEnvironment(plugin, tracker));
+	driver.begin();
+	driver.subscribe(() => tracker.sync());
 	watcher.onMove((oldPath, newPath) => {
+		tracker.move(oldPath, newPath);
 		driver.rebind(oldPath, newPath);
 	});
-	watcher.onDelete((path) => {
-		const { binding } = store.timer.session;
-		driver.endSession(path, binding === null ? null : lastCounts.recall(binding.path));
-	});
+	watcher.onDelete((path) => driver.endSession(path));
+	// Notes cannot be read until the vault is loaded.
+	plugin.app.workspace.onLayoutReady(() => tracker.begin());
 
 	plugin.registerView(VIEW_TYPE, (leaf) => new WordCensusView(leaf, buildController(
 		store,
 		driver,
 		watcher,
-		readObserved
+		read
 	)));
 	plugin.registerMarkdownCodeBlockProcessor(BLOCK_LANGUAGE, buildProcessor(
 		plugin.app,
@@ -155,7 +164,7 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 		plugin,
 		store,
 		watcher,
-		() => readObserved()
+		() => read()
 	);
 	plugin.addSettingTab(new WordCensusSettingTab(
 		plugin.app,
@@ -164,6 +173,7 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 	));
 
 	return {stop: () => {
+		tracker.end();
 		driver.end();
 		statusBar?.stop();
 		watcher.dispose();

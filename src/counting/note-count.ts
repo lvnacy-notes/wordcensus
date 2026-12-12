@@ -1,15 +1,44 @@
 /**
- * Counts the words in one note's region: the text between sentinel markers,
- * else under the configured heading, else the whole note.
+ * @file Counts the words and characters of one note's region: the text between
+ * sentinel markers, else under the configured heading, else the whole note.
  */
 
-import { countWords } from './count';
-import { extractHeadingRegion, extractRegion } from './region';
-import type { NoteCount, WordCensusSettings } from '../types';
+import { countText } from './count';
+import {
+	countSentinelMarkers,
+	extractHeadingRegion,
+	extractRegion
+} from './region';
+import type {
+	NoteCount,
+	NoteFigures,
+	NoteInfo,
+	NoteText,
+	RegionSnapshot,
+	TextCounts,
+	WordCensusSettings
+} from '../types';
+
+/******************************************************************************
+ * Declared Variables and Constants
+******************************************************************************/
+
+/** The figures of a region that is missing. */
+const NO_FIGURES: Readonly<NoteFigures> = Object.freeze({
+	characters: null,
+	charactersFormatted: null,
+	charactersFormattedNoSpaces: null,
+	charactersNoSpaces: null,
+	words: null
+});
+
+/******************************************************************************
+ * Functions
+******************************************************************************/
 
 /**
- * Counts the words under `heading`, regardless of any markers or configured
- * heading in the note. A heading that is not found gives zero words with
+ * Counts the region under `heading`, regardless of any markers or configured
+ * heading in the note. A heading that is not found gives no figures, with
  * `headingFound: false`.
  *
  * @param text - The note text.
@@ -24,18 +53,20 @@ export function countHeading(
 ): NoteCount {
 	const region = extractHeadingRegion(text, heading);
 	return {
+		...figures(region?.text ?? null, settings),
 		heading: region?.heading ?? heading.trim(),
 		headingFound: region !== null,
+		markers: { ends: 0, starts: 0 },
 		mode: 'heading',
-		pairs: 0,
-		words: countWords(region?.text ?? '', settings)
+		pairs: 0
 	};
 }
 
 /**
  * Counts `text` using the counting options in `settings`. A non-blank
  * `headingOverride` replaces the configured heading for this note; it has no
- * effect when the note has sentinel markers.
+ * effect when the note has sentinel markers. The region is missing, with no
+ * figures, when the note has no markers and the heading in effect is not in it.
  *
  * @param text - The note text.
  * @param settings - The plugin settings supplying the heading and counting options.
@@ -47,34 +78,104 @@ export function countNote(
 	settings: WordCensusSettings,
 	headingOverride: string | null = null
 ): NoteCount {
-	const override = headingOverride?.trim() ?? '';
-	const region = extractRegion(text, { heading: override === '' ? settings.heading : override });
-	const words = countWords(region.text, settings);
+	const region = extractRegion(text, { heading: effectiveHeading(settings, headingOverride) });
+	const missing = region.mode === 'heading' && !region.found;
+	return {
+		...figures(missing ? null : region.text, settings),
+		heading: region.mode === 'heading' ? region.heading : null,
+		headingFound: !missing,
+		markers: region.mode === 'sentinel' ? countSentinelMarkers(text) : { ends: 0, starts: 0 },
+		mode: region.mode,
+		pairs: region.mode === 'sentinel' ? region.pairs : 0
+	};
+}
 
-	switch (region.mode) {
-		case 'sentinel':
-			return {
-				heading: null,
-				headingFound: true,
-				mode: 'sentinel',
-				pairs: region.pairs,
-				words
-			};
-		case 'heading':
-			return {
-				heading: region.heading,
-				headingFound: region.found,
-				mode: 'heading',
-				pairs: 0,
-				words
-			};
-		case 'note':
-			return {
-				heading: null,
-				headingFound: true,
-				mode: 'note',
-				pairs: 0,
-				words
-			};
+/**
+ * Gets the figures of a count as a complete set.
+ *
+ * @param count - The note's count.
+ * @returns The figures, or `null` when the region is missing.
+ */
+export function countsOf(count: NoteCount): TextCounts | null {
+	const {
+		characters,
+		charactersFormatted,
+		charactersFormattedNoSpaces,
+		charactersNoSpaces,
+		words
+	} = count;
+
+	if (characters === null
+		|| charactersFormatted === null
+		|| charactersFormattedNoSpaces === null
+		|| charactersNoSpaces === null
+		|| words === null) {
+		return null;
 	}
+	
+	return {
+		characters,
+		charactersFormatted,
+		charactersFormattedNoSpaces,
+		charactersNoSpaces,
+		words
+	};
+}
+
+/**
+ * Counts a note's region, as the order of precedence gives it.
+ *
+ * @param note - The note's text and heading override.
+ * @param settings - The current settings.
+ * @returns The note with its count.
+ */
+export function describeNote(note: NoteText, settings: WordCensusSettings): NoteInfo {
+	return {
+		count: countNote(
+			note.text,
+			settings,
+			note.headingOverride
+		),
+		path: note.path,
+		title: note.title
+	};
+}
+
+/**
+ * Gets the heading a note is counted under when it has no markers: its own
+ * heading if it names one, otherwise the configured heading.
+ *
+ * @param settings - The plugin settings supplying the configured heading.
+ * @param headingOverride - The note's own heading, or `null`.
+ * @returns The heading, blank when there is none.
+ */
+export function effectiveHeading(settings: WordCensusSettings, headingOverride: string | null): string {
+	const override = headingOverride?.trim() ?? '';
+	return override === '' ? settings.heading.trim() : override;
+}
+
+/**
+ * Counts a region's text.
+ *
+ * @param text - The region text, or `null` when the region is missing.
+ * @param settings - The plugin settings supplying the counting options.
+ * @returns The figures, all `null` for a missing region.
+ */
+function figures(text: string | null, settings: WordCensusSettings): NoteFigures {
+	return text === null ? { ...NO_FIGURES } : countText(text, settings);
+}
+
+/**
+ * Gets a count's figures as they are stored for a session.
+ *
+ * @param count - The note's count.
+ * @returns The figures, with the region they came from.
+ */
+export function snapshotOf(count: NoteCount): RegionSnapshot {
+	return {
+		counts: countsOf(count),
+		heading: count.mode === 'heading' ? count.heading : null,
+		markers: count.markers,
+		mode: count.mode
+	};
 }

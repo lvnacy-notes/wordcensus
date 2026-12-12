@@ -1,5 +1,5 @@
 /**
- * Pure region extraction; imports nothing from Obsidian.
+ * @file Pure region extraction; imports nothing from Obsidian.
  *
  * A region is the part of a note that is counted. It is defined by sentinel
  * comments (`<!-- word count start -->` / `<!-- word count end -->`) or by a
@@ -19,11 +19,28 @@ import {
 	HTML_COMMENT,
 	OBSIDIAN_COMMENT
 } from './markdown-patterns';
-import {
+import type {
 	HeadingRegion,
 	RegionConfig,
+	RegionMarkers,
 	RegionResult
 } from '../types';
+
+/******************************************************************************
+ * Declared Variables and Constants
+******************************************************************************/
+
+/**
+ * An ATX heading line with up to three spaces of indent. Group 1 is the
+ * hashes; group 2 is the heading text.
+ */
+const ATX_HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
+
+/** An inline code span: a run of backticks closed by an equal run. */
+const INLINE_CODE = /(`+)[^`\n]+\1/g;
+
+/** A word count sentinel comment. Group 1 is `start` or `end`. */
+const SENTINEL = /<!--\s*word\s+count\s+(start|end)\s*-->/gi;
 
 /******************************************************************************
  * Interfaces and Types
@@ -41,21 +58,13 @@ interface HeadingLine {
 	lineEnd: number;
 }
 
-/******************************************************************************
- * Declared Variables and Constants
-******************************************************************************/
-
-/** An inline code span: a run of backticks closed by an equal run. */
-const INLINE_CODE = /(`+)[^`\n]+\1/g;
-
-/** A word count sentinel comment. Group 1 is `start` or `end`. */
-const SENTINEL = /<!--\s*word\s+count\s+(start|end)\s*-->/gi;
-
-/**
- * An ATX heading line with up to three spaces of indent. Group 1 is the
- * hashes; group 2 is the heading text.
- */
-const ATX_HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
+/** Where one sentinel region lies in a note. */
+interface SentinelSpan {
+	/** Offset of the closing marker, or `null` when the region is not closed. */
+	end: number | null;
+	/** Offset just past the opening marker. */
+	start: number;
+}
 
 /******************************************************************************
  * Functions
@@ -93,6 +102,18 @@ function cleanHeadingText(raw: string): string {
 		return '';
 	}
 	return trimmed.replace(/[ \t]+#+$/, '');
+}
+
+/**
+ * Counts the sentinel markers that bound a region. A stray end marker and a
+ * start inside an open region do not count.
+ *
+ * @param text - The note text.
+ * @returns The start markers that open a region and the end markers that close one.
+ */
+export function countSentinelMarkers(text: string): RegionMarkers {
+	const spans = findSentinelSpans(normalizeNewlines(text));
+	return { ends: spans.filter((span) => span.end !== null).length, starts: spans.length };
 }
 
 /**
@@ -186,25 +207,34 @@ export function extractRegion(text: string, config: RegionConfig = {}): RegionRe
  */
 export function extractSentinelRegions(text: string): string[] {
 	const source = normalizeNewlines(text);
-	const masked = maskCode(source);
-	const regions: string[] = [];
+	return findSentinelSpans(source).map((span) => asRegionText(source.slice(span.start, span.end ?? source.length)));
+}
+
+/**
+ * Finds where each sentinel region starts and ends.
+ *
+ * @param source - The note text, with LF line endings.
+ * @returns The regions in order, with a `null` end for one that is not closed.
+ */
+function findSentinelSpans(source: string): SentinelSpan[] {
+	const spans: SentinelSpan[] = [];
 	let openAt = -1;
 
-	for (const match of masked.matchAll(SENTINEL)) {
+	for (const match of maskCode(source).matchAll(SENTINEL)) {
 		const index = match.index ?? 0;
 		if (match[1].toLowerCase() === 'start') {
 			if (openAt < 0) {
 				openAt = index + match[0].length;
 			}
 		} else if (openAt >= 0) {
-			regions.push(asRegionText(source.slice(openAt, index)));
+			spans.push({ end: index, start: openAt });
 			openAt = -1;
 		}
 	}
 	if (openAt >= 0) {
-		regions.push(asRegionText(source.slice(openAt)));
+		spans.push({ end: null, start: openAt });
 	}
-	return regions;
+	return spans;
 }
 
 /**
