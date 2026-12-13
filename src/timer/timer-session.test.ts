@@ -13,12 +13,13 @@ import {
 	startTimer,
 	isSessionActive
 } from './timer';
-import { MALFORMED_BASELINES, buildBaselines } from '../test/fakes';
+import { buildBaselines } from '../test/fakes';
 import {
 	DEFAULT_COUNT_OPTIONS,
 	type SessionBinding,
 	type TimerState
 } from '../types';
+import { MALFORMED_BASELINES } from '../test/test-types';
 
 const MINUTE = 60_000;
 const T0 = 1_000_000;

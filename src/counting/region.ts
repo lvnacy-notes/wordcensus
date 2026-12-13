@@ -1,17 +1,4 @@
-/**
- * @file Pure region extraction; imports nothing from Obsidian.
- *
- * A region is the part of a note that is counted. It is defined by sentinel
- * comments (`<!-- word count start -->` / `<!-- word count end -->`) or by a
- * heading. `extractRegion` applies the precedence: sentinels, then a
- * configured heading, then the whole note.
- *
- * Scanning for sentinels and headings ignores frontmatter, fenced code,
- * inline code, and (for headings) comments.
- *
- * The text returned for a sentinel or heading region always begins with a
- * newline.
- */
+/** @file Pure extraction of the region of a note that is counted, set by sentinel comments or a heading. */
 
 import {
 	FENCE_OPEN,
@@ -23,7 +10,8 @@ import type {
 	HeadingRegion,
 	RegionConfig,
 	RegionMarkers,
-	RegionResult
+	RegionResult,
+	SourceRange
 } from '../types';
 
 /******************************************************************************
@@ -71,16 +59,6 @@ interface SentinelSpan {
 ******************************************************************************/
 
 /**
- * Ensures region text begins with a newline.
- *
- * @param slice - The region text.
- * @returns `slice`, prefixed with a newline unless it already starts with one.
- */
-function asRegionText(slice: string): string {
-	return slice.startsWith('\n') ? slice : `\n${ slice }`;
-}
-
-/**
  * Replaces every character except newlines with a space, keeping offsets.
  *
  * @param text - The text to blank.
@@ -105,8 +83,8 @@ function cleanHeadingText(raw: string): string {
 }
 
 /**
- * Counts the sentinel markers that bound a region. A stray end marker and a
- * start inside an open region do not count.
+ * Counts the sentinel markers that bound a region, leaving out a stray end
+ * marker and a start inside an open region.
  *
  * @param text - The note text.
  * @returns The start markers that open a region and the end markers that close one.
@@ -117,16 +95,14 @@ export function countSentinelMarkers(text: string): RegionMarkers {
 }
 
 /**
- * Extracts the text under a heading, up to the next heading of the same or a
- * higher level (`##` ends at the next `##` or `#`). Subheadings and their
- * titles are part of the region; the heading line itself is not.
- *
- * Matching is case-insensitive with whitespace collapsed, and the first match
- * wins.
+ * Extracts the section under the first heading that matches, ignoring case and
+ * extra whitespace, up to the next heading of the same or a higher level.
  *
  * @param text - The note text.
  * @param heading - The heading to find.
- * @returns The heading's region, or `null` when there is no such heading.
+ * @returns The heading as written, its section without the heading line, and
+ * the section's range in the text with LF line endings, or `null` when there
+ * is no such heading.
  */
 export function extractHeadingRegion(text: string, heading: string): HeadingRegion | null {
 	const wanted = normalizeHeading(heading);
@@ -145,30 +121,39 @@ export function extractHeadingRegion(text: string, heading: string): HeadingRegi
 	const boundary = headings
 		.slice(index + 1)
 		.find((candidate) => candidate.level <= selected.level);
-	const end = boundary ? boundary.lineStart : source.length;
+	const range = toRange(
+		source,
+		selected.lineEnd,
+		boundary ? boundary.lineStart : source.length
+	);
 
-	return { heading: selected.text, text: asRegionText(source.slice(selected.lineEnd, end)) };
+	return {
+		heading: selected.text,
+		ranges: [range],
+		text: toRegionText(source, range)
+	};
 }
 
 /**
- * Picks the region to count: sentinels, else the configured heading, else the
- * whole note. A configured heading that is not found yields an empty
- * heading-mode result with `found: false`; it does not fall back to the whole
- * note.
+ * Picks the region to count: the sentinel regions, else the section under the
+ * configured heading, else the whole note.
  *
  * @param text - The note text.
  * @param config - The region configuration, including the configured heading.
- * @returns The region's mode and text, with mode-specific details.
+ * @returns The region's mode, text and ranges in the text with LF line
+ * endings, with mode-specific details; a configured heading that is not found
+ * gives no text, no ranges and `found: false`.
  */
 export function extractRegion(text: string, config: RegionConfig = {}): RegionResult {
 	const source = normalizeNewlines(text);
 
-	const sentinelRegions = extractSentinelRegions(source);
-	if (sentinelRegions.length > 0) {
+	const sentinelRanges = findSentinelRanges(source);
+	if (sentinelRanges.length > 0) {
 		return {
 			mode: 'sentinel',
-			text: sentinelRegions.join(''),
-			pairs: sentinelRegions.length
+			text: sentinelRanges.map((range) => toRegionText(source, range)).join(''),
+			ranges: sentinelRanges,
+			pairs: sentinelRanges.length
 		};
 	}
 
@@ -179,67 +164,42 @@ export function extractRegion(text: string, config: RegionConfig = {}): RegionRe
 			? {
 				mode: 'heading',
 				text: region.text,
+				ranges: region.ranges,
 				heading: region.heading,
 				found: true
 			}
 			: {
 				mode: 'heading',
 				text: '',
+				ranges: [],
 				heading: configured,
 				found: false
 			};
 	}
 
-	return { mode: 'note', text: source };
+	return {
+		mode: 'note',
+		text: source,
+		ranges: [{ from: 0, to: source.length }]
+	};
 }
 
 /**
- * Extracts the text of every sentinel region in the note, in order.
- *
- * - A start with no end runs to the end of the text.
- * - An end with no start is ignored.
- * - A start inside an open region is ignored and stays in the region text.
- *
- * Markers are matched case-insensitively and tolerate extra whitespace.
+ * Extracts the text of every sentinel region in the note, in order, where a
+ * start with no end runs to the end of the text and markers match ignoring
+ * case and extra whitespace.
  *
  * @param text - The note text.
  * @returns The region texts, empty when the note has no sentinels.
  */
 export function extractSentinelRegions(text: string): string[] {
 	const source = normalizeNewlines(text);
-	return findSentinelSpans(source).map((span) => asRegionText(source.slice(span.start, span.end ?? source.length)));
+	return findSentinelRanges(source).map((range) => toRegionText(source, range));
 }
 
 /**
- * Finds where each sentinel region starts and ends.
- *
- * @param source - The note text, with LF line endings.
- * @returns The regions in order, with a `null` end for one that is not closed.
- */
-function findSentinelSpans(source: string): SentinelSpan[] {
-	const spans: SentinelSpan[] = [];
-	let openAt = -1;
-
-	for (const match of maskCode(source).matchAll(SENTINEL)) {
-		const index = match.index ?? 0;
-		if (match[1].toLowerCase() === 'start') {
-			if (openAt < 0) {
-				openAt = index + match[0].length;
-			}
-		} else if (openAt >= 0) {
-			spans.push({ end: index, start: openAt });
-			openAt = -1;
-		}
-	}
-	if (openAt >= 0) {
-		spans.push({ end: null, start: openAt });
-	}
-	return spans;
-}
-
-/**
- * Finds all ATX headings outside frontmatter, code, and comments, in order.
- * Setext headings (underlined with `===` or `---`) are not recognised.
+ * Finds all ATX headings (not setext headings) outside frontmatter, code, and
+ * comments, in order.
  *
  * @param text - The note text, with LF line endings.
  * @returns The headings with their levels, text, and line offsets.
@@ -276,8 +236,49 @@ function findHeadings(text: string): HeadingLine[] {
 }
 
 /**
- * Blanks out frontmatter, fenced code, and inline code. The result is the same
- * length as the input, so offsets found in it index the original.
+ * Finds the range of text inside each sentinel region.
+ *
+ * @param source - The note text, with LF line endings.
+ * @returns The ranges in order, the last running to the end of the text when its region is not closed.
+ */
+function findSentinelRanges(source: string): SourceRange[] {
+	return findSentinelSpans(source).map((span) => toRange(
+		source,
+		span.start,
+		span.end ?? source.length
+	));
+}
+
+/**
+ * Finds where each sentinel region starts and ends.
+ *
+ * @param source - The note text, with LF line endings.
+ * @returns The regions in order, with a `null` end for one that is not closed.
+ */
+function findSentinelSpans(source: string): SentinelSpan[] {
+	const spans: SentinelSpan[] = [];
+	let openAt = -1;
+
+	for (const match of maskCode(source).matchAll(SENTINEL)) {
+		const index = match.index ?? 0;
+		if (match[1].toLowerCase() === 'start') {
+			if (openAt < 0) {
+				openAt = index + match[0].length;
+			}
+		} else if (openAt >= 0) {
+			spans.push({ end: index, start: openAt });
+			openAt = -1;
+		}
+	}
+	if (openAt >= 0) {
+		spans.push({ end: null, start: openAt });
+	}
+	return spans;
+}
+
+/**
+ * Blanks out frontmatter, fenced code, and inline code without changing the
+ * length of the text, so offsets found in the result index the original.
  *
  * @param text - The note text, with LF line endings.
  * @returns The masked text.
@@ -335,4 +336,32 @@ function normalizeHeading(heading: string): string {
  */
 function normalizeNewlines(text: string): string {
 	return text.replace(/\r\n?/g, '\n');
+}
+
+/**
+ * Builds the range of a region, leaving out a newline that ends the line the
+ * region follows.
+ *
+ * @param source - The note text, with LF line endings.
+ * @param start - Offset just past the marker or heading line.
+ * @param end - Offset where the region ends.
+ * @returns The region's range.
+ */
+function toRange(
+	source: string,
+	start: number,
+	end: number
+): SourceRange {
+	return { from: source[start] === '\n' ? start + 1 : start, to: end };
+}
+
+/**
+ * Reads the text of a region, which always begins with a newline.
+ *
+ * @param source - The note text, with LF line endings.
+ * @param range - The region's range.
+ * @returns A newline followed by the text in the range.
+ */
+function toRegionText(source: string, range: SourceRange): string {
+	return `\n${ source.slice(range.from, range.to) }`;
 }

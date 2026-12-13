@@ -1,3 +1,4 @@
+/** @file Tests the panel model built for each timer mode. */
 import {
 	describe,
 	expect,
@@ -12,7 +13,11 @@ import {
 	startTimer,
 	tickTimer
 } from '../timer/timer';
-import { buildBaselines, buildNoteCount } from '../test/fakes';
+import {
+	buildBaselines,
+	buildNoteCount,
+	buildSettings
+} from '../test/fakes';
 import {
 	DEFAULT_COUNT_OPTIONS,
 	type NoteCount,
@@ -22,13 +27,27 @@ import {
 	type TimerState
 } from '../types';
 
-const T0 = 1_000_000;
+const DISPLAY = buildSettings();
 const MINUTE = 60_000;
+const T0 = 1_000_000;
 
+/**
+ * Builds a whole-note count of 120 words, with the given fields changed.
+ *
+ * @param overrides - Fields to change.
+ * @returns The count.
+ */
 function buildCount(overrides: Partial<NoteCount> = {}): NoteCount {
 	return buildNoteCount({ words: 120, ...overrides });
 }
 
+/**
+ * Builds a note with its count.
+ *
+ * @param overrides - Fields of the count to change.
+ * @param path - The note's path.
+ * @returns The note.
+ */
 function buildNote(overrides: Partial<NoteCount> = {}, path = 'a.md'): NoteInfo {
 	return {
 		count: buildCount(overrides),
@@ -37,10 +56,18 @@ function buildNote(overrides: Partial<NoteCount> = {}, path = 'a.md'): NoteInfo 
 	};
 }
 
+/**
+ * Builds the panel input for a timer mode, with the given fields changed.
+ *
+ * @param mode - The selected timer mode.
+ * @param overrides - Fields to change.
+ * @returns The input.
+ */
 function buildInput(mode: TimerMode, overrides: Partial<PanelInput> = {}): PanelInput {
 	return {
 		active: buildNote(),
 		bound: null,
+		display: DISPLAY,
 		now: T0,
 		options: DEFAULT_COUNT_OPTIONS,
 		timer: { ...createTimer(), mode },
@@ -59,13 +86,13 @@ describe('buildPanelModel', () => {
 
 			const model = buildPanelModel(buildInput('stopwatch', { active }));
 
-			expect(model.summary).toEqual(buildSummary(active.count));
+			expect(model.summary).toEqual(buildSummary(active.count, DISPLAY));
 		});
 
 		it('summarizes no note when none is open', () => {
 			const model = buildPanelModel(buildInput('stopwatch', { active: null }));
 
-			expect(model.summary).toEqual(buildSummary(null));
+			expect(model.summary).toEqual(buildSummary(null, DISPLAY));
 		});
 	});
 

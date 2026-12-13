@@ -101,6 +101,12 @@ Two mechanisms that can coexist:
 
 Each carries the `text` to hand to `countWords`. Sentinel and heading text always begins with a newline, so a region whose first line is `---` is never taken for frontmatter. `extractSentinelRegions` and `extractHeadingRegion` are also exported.
 
+Each result of `extractRegion` and `extractHeadingRegion` also carries `ranges`, the region's offsets in the note's text as `{ from, to }[]`, with LF line endings. A newline that ends a marker line or heading line is not part of a range. A whole note is one range, and a missing heading has none.
+
+### 3.6 Display options
+
+`DisplayOptions` holds the settings that change how figures are shown and never what is counted: the character and page toggles, which the status bar and sidebar panel share, the two character-count choices, the page unit and the page sizes. `WordCensusSettings` includes it. `buildSummary(count, display)` and `buildStatusContent(count, display)` take it.
+
 ## 4. What counts as a word
 
 **Always excluded**
@@ -195,7 +201,7 @@ A fenced code block with the language `wordcount` renders the count in place:
   ```
   ````
 
-  A block with `heading:` counts under that heading in every case, even when the note has sentinels. Matching follows 3.2. If the heading is not found, the block shows a "heading not found" message.
+  A block with `heading:` counts under that heading in every case, even when the note has sentinels. Matching follows 3.2. If the heading is not found, the block shows "Region not found".
 - The `heading:` key is case-insensitive. Its value is trimmed and may be wrapped in quotes. The first `heading:` line with a value wins. Every other line in the body is ignored.
 - The block shows the count and a detail line, for example `Under “Chapter 3”`. If the note cannot be read it shows "Word count unavailable".
 - The block refreshes through a `MarkdownRenderChild` when the note is edited (debounced), when its properties change and when the active note changes. When the note is open in an editor the block reads the live editor text. Otherwise it reads the cached file.

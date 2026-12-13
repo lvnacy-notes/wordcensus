@@ -1,11 +1,5 @@
-/**
- * Turns the timer, the active note, and the session's bound note into
- * everything the sidebar panel shows. Pure: the same input always gives the
- * same model.
- */
-
+/** @file Pure builder of everything the sidebar panel shows, from the timer and the active and session notes. */
 import { buildSummary } from '../counting/summary';
-import { fileTitle } from '../paths';
 import {
 	elapsedMs,
 	formatDuration,
@@ -15,6 +9,7 @@ import {
 	selectedRun,
 	sessionStats
 } from '../timer/timer';
+import { fileTitle } from '../paths';
 import {
 	MINUTE_MS,
 	type ClockModel,
@@ -49,7 +44,7 @@ function boundNoteName(binding: SessionBinding | null): string {
 
 /**
  * Builds the model for countdown mode: time remaining, a wedge for the
- * fraction left, and an editable duration while stopped.
+ * fraction left, and a duration that can be edited while stopped.
  *
  * @param base - The fields shared by every mode.
  * @param input - The panel input.
@@ -71,9 +66,8 @@ function buildCountdownModel(base: BaseModel, input: PanelInput): PanelModel {
 }
 
 /**
- * Builds the model for a session that ended because its note was deleted. The
- * clock stays at its final time, the figures are the ones saved when it ended,
- * and Start is disabled until a reset.
+ * Builds the model for a session that ended because its note was deleted, with
+ * its final time and saved figures and Start disabled until a reset.
  *
  * @param base - The fields shared by every mode.
  * @param input - The panel input.
@@ -110,11 +104,7 @@ function buildEndedSessionModel(
 /**
  * Builds the model for the selected timer mode.
  *
- * - Stopwatch and session hands show elapsed time.
- * - Countdown hands show time remaining, with a wedge for the fraction left.
- * - Session statistics are measured against the bound note's current count.
- *
- * @param input - The timer, the active and bound notes, and the current time.
+ * @param input - The timer, the active and bound notes, the settings in effect, and the current time.
  * @returns Everything the panel shows.
  */
 export function buildPanelModel(input: PanelInput): PanelModel {
@@ -123,7 +113,7 @@ export function buildPanelModel(input: PanelInput): PanelModel {
 	const base = {
 		mode: timer.mode,
 		running: isRunning(run),
-		summary: buildSummary(input.active?.count ?? null)
+		summary: buildSummary(input.active?.count ?? null, input.display)
 	};
 
 	switch (timer.mode) {
@@ -144,9 +134,9 @@ export function buildPanelModel(input: PanelInput): PanelModel {
 }
 
 /**
- * Builds the model for session mode. An ended session uses its saved result;
- * otherwise statistics are measured against the bound note's current count,
- * where a `null` count means the note can't be measured, not zero words.
+ * Builds the model for session mode, from the saved result of an ended session
+ * or else from the bound note's current count, where `null` means the note
+ * cannot be measured.
  *
  * @param base - The fields shared by every mode.
  * @param input - The panel input.

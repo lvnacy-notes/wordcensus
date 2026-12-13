@@ -7,8 +7,13 @@ import {
 	type Plugin,
 	type SettingDefinitionItem
 } from 'obsidian';
-import { MAX_COUNTDOWN_MINUTES, MIN_COUNTDOWN_MINUTES } from '../settings/settings';
-import type { Store, WordCensusSettings } from '../types';
+import {   } from '../settings/settings';
+import {
+	MAX_COUNTDOWN_MINUTES,
+	MIN_COUNTDOWN_MINUTES,
+	type Store,
+	type WordCensusSettings
+} from '../types';
 
 /** The settings whose edits are debounced before they are saved. */
 const DEBOUNCED_KEYS: ReadonlySet<keyof WordCensusSettings> = new Set(['heading']);

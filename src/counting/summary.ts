@@ -1,18 +1,19 @@
-/**
- * Turns a note's count into the headline and detail line shown by the sidebar
- * panel, a `wordcount` block, and the status bar. Imports nothing from
- * Obsidian.
- */
+/** @file Turns a note's count into the headline and detail line shown by the panel, blocks and status bar. */
 
-import type { NoteCount, PanelSummary } from '../types';
+import type {
+	DisplayOptions,
+	NoteCount,
+	PanelSummary
+} from '../types';
 
 /**
  * Builds the headline and detail line for a count.
  *
  * @param count - The note's count, or `null` when no note is open.
+ * @param _display - The display settings.
  * @returns The summary text to display.
  */
-export function buildSummary(count: NoteCount | null): PanelSummary {
+export function buildSummary(count: NoteCount | null, _display: DisplayOptions): PanelSummary {
 	if (count === null) {
 		return { detail: '', headline: 'No note open' };
 	}

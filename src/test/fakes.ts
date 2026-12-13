@@ -1,11 +1,7 @@
-/**
- * Shared test support: a settings factory, the malformed-settings fixture
- * and an in-memory persistence.
- */
-
+/** @file Shared test support: settings, count and note factories, malformed fixtures, and fake persistence and environment. */
 import { choiceKey } from '../counting/choices';
-import { DEFAULT_SETTINGS } from '../settings/settings';
 import {
+	DEFAULT_SETTINGS,
 	INCLUDE_CHOICES,
 	type NoteCount,
 	type NoteInfo,
@@ -17,21 +13,29 @@ import {
 } from '../types';
 import type { FakeEnvironment, FakePersistence } from './test-types';
 
-/** Every saved settings field set to a value of the wrong type. */
-export const MALFORMED_SETTINGS: Readonly<Record<string, unknown>> = Object.freeze({
-	charactersPerPage: 'many',
-	defaultCountdownMinutes: 'ten',
-	heading: 42,
-	includeCodeBlocks: 'yes',
-	includeEmbeds: null,
-	includeFootnotes: 1,
-	keepTimerState: 'true',
-	pageUnit: 'pages',
-	showStatusBar: [],
-	wordsPerPage: Infinity
-});
+/**
+ * Builds a session's baselines, with the same figures under every choice of what to include unless overridden.
+ *
+ * @param words - The words under every choice, or `null` for a region missing at the start.
+ * @param overrides - Words for particular choices, keyed as `choiceKey` gives them.
+ * @returns The baselines.
+ */
+export function buildBaselines(words: number | null, overrides: Readonly<Record<string, number>> = {}): SessionBaselines {
+	const baselines: SessionBaselines = {};
+	for (const choice of INCLUDE_CHOICES) {
+		const key = choiceKey(choice);
+		const amount = overrides[key] ?? words;
+		baselines[key] = amount === null ? null : buildCounts(amount);
+	}
+	return baselines;
+}
 
-/** Five characters a word, so that each figure of a test count is distinct. */
+/**
+ * Builds figures with a different multiple of the words for each character figure.
+ *
+ * @param words - The number of words.
+ * @returns The figures.
+ */
 export function buildCounts(words: number): TextCounts {
 	return {
 		characters: words * 5,
@@ -43,27 +47,11 @@ export function buildCounts(words: number): TextCounts {
 }
 
 /**
- * A session's baselines for a test: the same figures under every choice of
- * what to include, except where `overrides` gives a choice its own words.
+ * Builds a whole-note count, with the given fields changed.
  *
- * @param words - The words under every choice, or `null` for a region missing at the start.
- * @param overrides - Words for particular choices, keyed as `choiceKey` gives them.
- * @returns The baselines.
+ * @param overrides - Fields to change.
+ * @returns The count.
  */
-export function buildBaselines(words: number | null,overrides: Readonly<Record<string, number>> = {}): SessionBaselines {
-	const baselines: SessionBaselines = {};
-	for (const choice of INCLUDE_CHOICES) {
-		const key = choiceKey(choice);
-		const amount = overrides[key] ?? words;
-		baselines[key] = amount === null ? null : buildCounts(amount);
-	}
-	return baselines;
-}
-
-/** Saved baselines that cannot be restored, each named for what is wrong with it. */
-export const MALFORMED_BASELINES: Readonly<Record<string, unknown>> = Object.freeze({ 'an entry that is not valid': { ...buildBaselines(1),'010': { words: 1 } },'not an object': 5 });
-
-/** A whole-note count for a test, with the given fields changed. */
 export function buildNoteCount(overrides: Partial<NoteCount> = {}): NoteCount {
 	return {
 		characters: 0,
@@ -80,7 +68,13 @@ export function buildNoteCount(overrides: Partial<NoteCount> = {}): NoteCount {
 	};
 }
 
-/** A note with `words` words, as counted. */
+/**
+ * Builds a counted note.
+ *
+ * @param path - The note's path.
+ * @param words - The note's words.
+ * @returns The note.
+ */
 export function buildNoteInfo(path: string, words: number): NoteInfo {
 	return {
 		count: buildNoteCount(buildCounts(words)),
@@ -89,7 +83,23 @@ export function buildNoteInfo(path: string, words: number): NoteInfo {
 	};
 }
 
-/** A region's figures with `words` words, or a missing region for `null`. */
+/**
+ * Builds settings from the real defaults, with the given fields changed.
+ *
+ * @param overrides - Fields to change.
+ * @returns The settings.
+ */
+export function buildSettings(overrides: Partial<WordCensusSettings> = {}): WordCensusSettings {
+	return { ...DEFAULT_SETTINGS, ...overrides };
+}
+
+/**
+ * Builds a region's figures.
+ *
+ * @param words - The number of words, or `null` for a missing region.
+ * @param overrides - Fields to change.
+ * @returns The figures.
+ */
 export function buildSnapshot(words: number | null, overrides: Partial<RegionSnapshot> = {}): RegionSnapshot {
 	return {
 		counts: words === null ? null : buildCounts(words),
@@ -100,12 +110,12 @@ export function buildSnapshot(words: number | null, overrides: Partial<RegionSna
 	};
 }
 
-/** Settings for a test: the real defaults with the given fields changed. */
-export function buildSettings(overrides: Partial<WordCensusSettings> = {}): WordCensusSettings {
-	return { ...DEFAULT_SETTINGS, ...overrides };
-}
-
-/** A driver environment with a clock, scheduler and foreground hook that tests drive by hand. */
+/**
+ * Builds a driver environment whose clock, scheduler and hooks the test drives by hand.
+ *
+ * @param startTime - The time the clock starts at.
+ * @returns The environment.
+ */
 export function fakeEnvironment(startTime = 1_000_000): FakeEnvironment {
 	let tickHandler: (() => void) | null = null;
 	let backgroundHandler: (() => void) | null = null;
@@ -142,7 +152,12 @@ export function fakeEnvironment(startTime = 1_000_000): FakeEnvironment {
 	return environment;
 }
 
-/** Persistence that returns `initial` when loaded and records everything saved. */
+/**
+ * Builds persistence that records everything saved.
+ *
+ * @param initial - What loading returns.
+ * @returns The persistence and the list of saved values.
+ */
 export function fakePersistence(initial: unknown): FakePersistence {
 	const saved: unknown[] = [];
 	const persistence: Persistence = { load: () => Promise.resolve(initial), save: (data) => { saved.push(data); return Promise.resolve(); } };

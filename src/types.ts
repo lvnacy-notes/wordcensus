@@ -1,6 +1,4 @@
-/**
- * Exported types and interfaces shared across the plugin's modules.
- */
+/** @file Exported types, interfaces and constants shared across the plugin's modules. */
 
 /******************************************************************************
  * Declared Variables
@@ -19,6 +17,22 @@ export const MINUTE_MS = 60_000;
 /** The countdown length of a new timer, in milliseconds. */
 export const DEFAULT_COUNTDOWN_MS = 25 * MINUTE_MS;
 
+/** The settings used for any value that is missing or invalid. */
+export const DEFAULT_SETTINGS: Readonly<WordCensusSettings> = Object.freeze({
+	...DEFAULT_COUNT_OPTIONS,
+	charactersPerPage: 1500,
+	defaultCountdownMinutes: DEFAULT_COUNTDOWN_MS / MINUTE_MS,
+	heading: '',
+	includeFormattingInCharacterCount: false,
+	includeSpacesInCharacterCount: false,
+	keepTimerState: false,
+	pageUnit: 'words',
+	showCharacters: false,
+	showPages: false,
+	showStatusBar: true,
+	wordsPerPage: 250
+});
+
 /** Every choice of include code blocks, footnotes and embeds: eight in all. */
 export const INCLUDE_CHOICES: readonly CountOptions[] = Object.freeze(Array.from({ length: 8 }, (_, bits): CountOptions => ({
 	includeCodeBlocks: (bits & 4) !== 0,
@@ -28,6 +42,12 @@ export const INCLUDE_CHOICES: readonly CountOptions[] = Object.freeze(Array.from
 
 /** The longest allowed countdown, in milliseconds. */
 export const MAX_COUNTDOWN_MS = 24 * 60 * MINUTE_MS;
+
+/** The longest allowed default countdown, in minutes. */
+export const MAX_COUNTDOWN_MINUTES = MAX_COUNTDOWN_MS / MINUTE_MS;
+
+/** The shortest allowed default countdown, in minutes. */
+export const MIN_COUNTDOWN_MINUTES = 1;
 
 /** The shortest allowed countdown, in milliseconds. */
 export const MIN_COUNTDOWN_MS = 1000;
@@ -55,15 +75,21 @@ export type PageUnit = 'words' | 'characters';
 /** Which rule produced a region. */
 export type RegionMode = 'heading' | 'note' | 'sentinel';
 
+/** A region's mode, text and source ranges, with mode-specific details. */
 export type RegionResult =
-	| { mode: 'note'; text: string }
 	| {
+		mode: 'note';
+		text: string;
+		ranges: SourceRange[]
+	} | {
 		mode: 'sentinel';
 		text: string;
+		ranges: SourceRange[];
 		pairs: number
 	} | {
 		mode: 'heading';
 		text: string;
+		ranges: SourceRange[];
 		heading: string;
 		found: boolean
 	};
@@ -153,16 +179,34 @@ export interface CountOptions {
 	includeEmbeds: boolean;
 }
 
+/** One label and value shown below the clock. */
+export interface DataRow {
+	label: string;
+	value: string;
+}
+
 /** A function whose calls are delayed and merged into one, and that can be cancelled. */
 export interface Debounced {
 	(): void;
 	cancel(): void;
 }
 
-/** One label and value shown below the clock. */
-export interface DataRow {
-	label: string;
-	value: string;
+/** The settings that change how figures are shown, never what is counted. */
+export interface DisplayOptions {
+	/** Characters on a page, when a page is measured in characters. Whole, at least 1. */
+	charactersPerPage: number;
+	/** Show and measure characters with Markdown syntax kept. */
+	includeFormattingInCharacterCount: boolean;
+	/** Show and measure characters with spaces included. */
+	includeSpacesInCharacterCount: boolean;
+	/** What a page is measured in. */
+	pageUnit: PageUnit;
+	/** Show the character count in the status bar and sidebar panel. */
+	showCharacters: boolean;
+	/** Show the page count in the status bar and sidebar panel. */
+	showPages: boolean;
+	/** Words on a page, when a page is measured in words. Whole, at least 1. */
+	wordsPerPage: number;
 }
 
 export interface DriverEnvironment {
@@ -188,6 +232,8 @@ export interface HandAngles {
 export interface HeadingRegion {
 	/** The heading exactly as written in the note, without its `#` markers. */
 	heading: string;
+	/** Where the section lies in the note's text, with LF line endings. */
+	ranges: SourceRange[];
 	text: string;
 }
 
@@ -298,6 +344,8 @@ export interface PanelInput {
 	active: NoteInfo | null;
 	/** The note the session is bound to, with its current count, or null when unbound. */
 	bound: NoteInfo | null;
+	/** The settings the figures are shown with. */
+	display: DisplayOptions;
 	now: number;
 	/** The counting options the notes are counted with. */
 	options: CountOptions;
@@ -443,6 +491,14 @@ export interface SessionTrackerDeps {
 	watch(handler: () => void): () => void;
 }
 
+/** A stretch of a note's text, as offsets into it. */
+export interface SourceRange {
+	/** Offset of the first character in the range. */
+	from: number;
+	/** Offset just past the last character in the range. */
+	to: number;
+}
+
 /** The text and tooltip the status bar item shows. */
 export interface StatusBarContent {
 	text: string;
@@ -501,14 +557,6 @@ export interface TextSegment {
 	text: string;
 }
 
-/** Text set aside behind placeholders while it is cleaned. */
-export interface TokenStore {
-	/** Stores `value` and returns the placeholder that stands for it. */
-	hold(value: string): string;
-	/** Puts every stored value back in place of its placeholder. */
-	restore(text: string): string;
-}
-
 export interface TimerDriver {
 	/** Checks the timer now and starts watching for the app returning to the foreground. */
 	begin(): void;
@@ -538,12 +586,12 @@ export interface TimerState {
 	session: SessionRun;
 }
 
-/** Which notes' property changes a watcher cares about. */
-export interface WatchOptions {
-	/** Also tell the watcher when the active note's properties change. */
-	active?: boolean;
-	/** Also tell the watcher when these notes' properties change. Read again for every event. */
-	paths?: () => readonly string[];
+/** Text set aside behind placeholders while it is cleaned. */
+export interface TokenStore {
+	/** Stores `value` and returns the placeholder that stands for it. */
+	hold(value: string): string;
+	/** Puts every stored value back in place of its placeholder. */
+	restore(text: string): string;
 }
 
 /** The Obsidian events a note watcher listens to. Each returns the function that stops listening. */
@@ -565,21 +613,23 @@ export interface WatcherSources {
 	onSettings(handler: () => void): () => void;
 }
 
-export interface WordCensusSettings extends CountOptions {
-	/** Characters on a page, when a page is measured in characters. Whole, at least 1. */
-	charactersPerPage: number;
+/** Which notes' property changes a watcher cares about. */
+export interface WatchOptions {
+	/** Also tell the watcher when the active note's properties change. */
+	active?: boolean;
+	/** Also tell the watcher when these notes' properties change. Read again for every event. */
+	paths?: () => readonly string[];
+}
+
+export interface WordCensusSettings extends CountOptions, DisplayOptions {
 	/** Length of a new countdown, in minutes. */
 	defaultCountdownMinutes: number;
 	/** Count under this heading when a note has no sentinels. Blank means none. */
 	heading: string;
 	/** Keep the timer's state across restarts. */
 	keepTimerState: boolean;
-	/** What a page is measured in. */
-	pageUnit: PageUnit;
 	/** Show the word count in the status bar. Desktop only. */
 	showStatusBar: boolean;
-	/** Words on a page, when a page is measured in words. Whole, at least 1. */
-	wordsPerPage: number;
 }
 
 /** The slice of `Intl.Segmenter` that this module needs. */
