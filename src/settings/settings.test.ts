@@ -1,22 +1,22 @@
+/** @file Tests settings normalization and the saved form of the settings and timer. */
 import {
 	describe,
 	expect,
 	it
 } from 'vitest';
 import {
-	DEFAULT_SETTINGS,
-	MAX_COUNTDOWN_MINUTES,
-	MIN_COUNTDOWN_MINUTES,
 	buildSaveData,
 	normalizeSettings,
 	timerFromData
 } from './settings';
-import {
-	MALFORMED_SETTINGS,
-	buildBaselines,
-	buildSettings
-} from '../test/fakes';
+import { buildBaselines, buildSettings } from '../test/fakes';
 import { createTimer, startTimer } from '../timer/timer';
+import {
+	DEFAULT_SETTINGS,
+	MAX_COUNTDOWN_MINUTES,
+	MIN_COUNTDOWN_MINUTES
+} from '../types';
+import { MALFORMED_SETTINGS } from '../test/test-types';
 
 const MINUTE = 60 * 1000;
 const T0 = 1_000_000;
@@ -76,8 +76,12 @@ describe('normalizeSettings', () => {
 			includeCodeBlocks: true,
 			includeEmbeds: true,
 			includeFootnotes: false,
+			includeFormattingInCharacterCount: true,
+			includeSpacesInCharacterCount: true,
 			keepTimerState: true,
 			pageUnit: 'characters',
+			showCharacters: true,
+			showPages: true,
 			showStatusBar: false,
 			wordsPerPage: 300
 		});
@@ -93,6 +97,19 @@ describe('normalizeSettings', () => {
 		const result = normalizeSettings(raw);
 
 		expect(result).toEqual(DEFAULT_SETTINGS);
+	});
+
+	it.each([
+		['includeFormattingInCharacterCount'],
+		['includeSpacesInCharacterCount'],
+		['showCharacters'],
+		['showPages']
+	] as const)('turns %s off for data saved without it', (field) => {
+		const raw = { heading: 'Draft', includeCodeBlocks: true };
+
+		const result = normalizeSettings(raw);
+
+		expect(result[field]).toBe(false);
 	});
 
 	it('trims whitespace around the heading', () => {

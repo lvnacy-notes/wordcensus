@@ -1,5 +1,4 @@
-/** Keeps a `wordcount` code block's count current while it is on screen. */
-
+/** @file Controller that keeps a `wordcount` code block's count current while it is on screen. */
 import { countBlock } from './block-model';
 import { buildSummary } from '../counting/summary';
 import type { BlockController, BlockControllerDeps } from '../types';
@@ -27,9 +26,7 @@ const UNAVAILABLE_MESSAGE = 'Word count unavailable';
 ******************************************************************************/
 
 /**
- * Creates a controller for one `wordcount` block. It starts closed; opening
- * again without closing replaces the earlier count. Closing releases the note
- * subscription and removes the block's elements.
+ * Creates a controller for one `wordcount` block, closed until `open` is called.
  *
  * @param deps - Note access, block options, settings store, and note-change subscription.
  * @returns A controller with `open` and `close`.
@@ -39,7 +36,11 @@ export function createBlockController(deps: BlockControllerDeps): BlockControlle
 	let release: (() => void) | null = null;
 	let view: BlockView | null = null;
 
-	/** Reads the note and renders its count; drops the result if closed or reopened meanwhile. */
+	/**
+	 * Reads the note and renders its count, dropping the result if closed or reopened meanwhile.
+	 *
+	 * @returns A promise that resolves when the block is up to date.
+	 */
 	const refresh = async (): Promise<void> => {
 		const token = generation;
 		const note = await deps.readText();
@@ -51,11 +52,12 @@ export function createBlockController(deps: BlockControllerDeps): BlockControlle
 			view.detail.textContent = '';
 			return;
 		}
+		const { settings } = deps.store;
 		const summary = buildSummary(countBlock(
 			note,
 			deps.options,
-			deps.store.settings
-		));
+			settings
+		), settings);
 		view.headline.textContent = summary.headline;
 		view.detail.textContent = summary.detail;
 	};
@@ -76,7 +78,11 @@ export function createBlockController(deps: BlockControllerDeps): BlockControlle
 		view = null;
 	};
 
-	/** Renders the block into `host`, subscribes to note changes, and counts. */
+	/**
+	 * Renders the block into `host`, subscribes to note changes, and counts.
+	 *
+	 * @param host - The element to render into.
+	 */
 	const open = (host: HTMLElement): void => {
 		close();
 		const root = createSpan();

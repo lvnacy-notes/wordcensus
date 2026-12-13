@@ -1,3 +1,5 @@
+/** @file Tests the sentinel, heading and whole-note regions and their ranges. */
+
 import {
 	describe,
 	expect,
@@ -134,7 +136,11 @@ describe('extractHeadingRegion', () => {
 
 		const result = extractHeadingRegion(text, 'CHAPTER   3');
 
-		expect(result).toEqual({ heading: 'Chapter 3', text: '\nbody' });
+		expect(result).toEqual({
+			heading: 'Chapter 3',
+			ranges: [{ from: 13, to: 17 }],
+			text: '\nbody'
+		});
 	});
 
 	it('uses the first of two identical headings', () => {
@@ -258,7 +264,11 @@ describe('extractRegion', () => {
 
 		const result = extractRegion(text);
 
-		expect(result).toEqual({ mode: 'note', text: 'a\nb' });
+		expect(result).toEqual({
+			mode: 'note',
+			text: 'a\nb',
+			ranges: [{ from: 0, to: 3 }]
+		});
 	});
 
 	it('treats a blank configured heading as not configured', () => {
@@ -266,7 +276,11 @@ describe('extractRegion', () => {
 
 		const result = extractRegion(text, { heading: '   ' });
 
-		expect(result).toEqual({ mode: 'note', text: '## A\nbody' });
+		expect(result).toEqual({
+			mode: 'note',
+			text: '## A\nbody',
+			ranges: [{ from: 0, to: 9 }]
+		});
 	});
 
 	it('joins several sentinel pairs and reports how many there were', () => {
@@ -277,6 +291,7 @@ describe('extractRegion', () => {
 		expect(result).toEqual({
 			mode: 'sentinel',
 			text: '\n b \n d ',
+			ranges: [{ from: 27, to: 30 }, { from: 81, to: 84 }],
 			pairs: 2
 		});
 	});
@@ -289,6 +304,7 @@ describe('extractRegion', () => {
 		expect(result).toEqual({
 			mode: 'sentinel',
 			text: '\ns\n',
+			ranges: [{ from: 36, to: 38 }],
 			pairs: 1
 		});
 	});
@@ -301,6 +317,7 @@ describe('extractRegion', () => {
 		expect(result).toEqual({
 			mode: 'heading',
 			text: '\nbody',
+			ranges: [{ from: 5, to: 9 }],
 			heading: 'A',
 			found: true
 		});
@@ -314,6 +331,7 @@ describe('extractRegion', () => {
 		expect(result).toEqual({
 			mode: 'heading',
 			text: '',
+			ranges: [],
 			heading: 'Nope',
 			found: false
 		});
@@ -327,8 +345,83 @@ describe('extractRegion', () => {
 		expect(result).toEqual({
 			mode: 'heading',
 			text: '\nb',
+			ranges: [{ from: 31, to: 32 }],
 			heading: 'A',
 			found: true
 		});
+	});
+});
+
+describe('region ranges', () => {
+	it('starts a marker region after the line break that ends the marker line', () => {
+		const text = `${ START }\ninside\n${ END }`;
+
+		const result = extractRegion(text);
+
+		expect(result.ranges.map((range) => text.slice(range.from, range.to))).toEqual(['inside\n']);
+	});
+
+	it('keeps everything after a marker that has text following it on the line', () => {
+		const text = `a ${ START } b ${ END } c`;
+
+		const result = extractRegion(text);
+
+		expect(result.ranges.map((range) => text.slice(range.from, range.to))).toEqual([' b ']);
+	});
+
+	it('runs an unterminated start to the end of the text', () => {
+		const text = `x\n${ START }\ny z`;
+
+		const result = extractRegion(text);
+
+		expect(result.ranges).toEqual([{ from: text.indexOf('y z'), to: text.length }]);
+	});
+
+	it('gives no marker range for an end with no start', () => {
+		const text = `a ${ END } b`;
+
+		const result = extractRegion(text);
+
+		expect(result.ranges).toEqual([{ from: 0, to: text.length }]);
+	});
+
+	it('gives an empty range for adjacent markers', () => {
+		const text = `${ START }${ END }`;
+
+		const result = extractRegion(text);
+
+		expect(result.ranges).toEqual([{ from: START.length, to: START.length }]);
+	});
+
+	it('starts a heading region on the line after the heading and ends it at the next heading', () => {
+		const text = '## A\nx\n### B\ny\n## C\nz';
+
+		const result = extractHeadingRegion(text, 'A');
+
+		expect(result?.ranges.map((range) => text.slice(range.from, range.to))).toEqual(['x\n### B\ny\n']);
+	});
+
+	it('gives an empty range at the end of the text for a heading on the last line', () => {
+		const text = '## A';
+
+		const result = extractHeadingRegion(text, 'A');
+
+		expect(result?.ranges).toEqual([{ from: 4, to: 4 }]);
+	});
+
+	it('gives offsets into the text with LF line endings', () => {
+		const text = 'one\r\n## A\r\ntwo';
+
+		const result = extractRegion(text, { heading: 'A' });
+
+		expect(result.ranges).toEqual([{ from: 9, to: 12 }]);
+	});
+
+	it('covers an empty note with one empty range', () => {
+		const text = '';
+
+		const result = extractRegion(text);
+
+		expect(result.ranges).toEqual([{ from: 0, to: 0 }]);
 	});
 });

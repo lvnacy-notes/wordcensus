@@ -6,8 +6,9 @@
  */
 
 import { createClockFace } from './clock-face';
-import { MAX_COUNTDOWN_MINUTES, MIN_COUNTDOWN_MINUTES } from '../settings/settings';
 import {
+	MAX_COUNTDOWN_MINUTES,
+	MIN_COUNTDOWN_MINUTES,
 	TIMER_MODES,
 	type Panel,
 	type PanelActions,

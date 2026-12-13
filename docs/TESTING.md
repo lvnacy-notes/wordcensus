@@ -60,7 +60,7 @@ The rationale behind `vitest.config.js`, kept here so the config itself stays fr
 
 The Ratchet is in place as the philosophy defines it (Section 4). In this project:
 
-- The baseline in `.coverage/baseline.json` is the floor recorded from the first real run (lines 84.66, statements 83.76, functions 70.38, branches 89.23), and moves only when a person edits it by hand.
+- The baseline in `.coverage/baseline.json` is the floor, and moves only when a person edits it by hand.
 - The tolerance (`EPSILON`) is `0.5`, deliberately smaller than the parent project's, because the timer is built on an injectable clock and has no real-time source of flakiness. If the number swings with no source change, find the nondeterministic test.
 - The percentage is not a goal and is not reported as one.
 

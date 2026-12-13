@@ -20,7 +20,7 @@ Word Census is an Obsidian plugin that counts words only inside a defined region
 - Every settings edit goes through the store, which runs `normalizeSettings`.
 - The settings tab uses the declarative settings API (`getSettingDefinitions`) and has no `display()`.
 - Bundler: esbuild. Test runner: Vitest.
-- Exported types and interfaces live in `src/types.ts`. Test-only ones live in `src/test/test-types.ts`.
+- Exported constants, types and interfaces live in `src/types/`, re-exported from its barrel. Test-only ones live in `src/test/test-types.ts`.
 
 ## 3. Regions
 
@@ -100,6 +100,12 @@ Two mechanisms that can coexist:
 - `{ mode: 'heading', heading, found }`
 
 Each carries the `text` to hand to `countWords`. Sentinel and heading text always begins with a newline, so a region whose first line is `---` is never taken for frontmatter. `extractSentinelRegions` and `extractHeadingRegion` are also exported.
+
+Each result of `extractRegion` and `extractHeadingRegion` also carries `ranges`, the region's offsets in the note's text as `{ from, to }[]`, with LF line endings. A newline that ends a marker line or heading line is not part of a range. A whole note is one range, and a missing heading has none.
+
+### 3.6 Display options
+
+`DisplayOptions` holds the settings that change how figures are shown and never what is counted: the character and page toggles, which the status bar and sidebar panel share, the two character-count choices, the page unit and the page sizes. `WordCensusSettings` includes it. `buildSummary(count, display)` and `buildStatusContent(count, display)` take it.
 
 ## 4. What counts as a word
 
@@ -195,7 +201,7 @@ A fenced code block with the language `wordcount` renders the count in place:
   ```
   ````
 
-  A block with `heading:` counts under that heading in every case, even when the note has sentinels. Matching follows 3.2. If the heading is not found, the block shows a "heading not found" message.
+  A block with `heading:` counts under that heading in every case, even when the note has sentinels. Matching follows 3.2. If the heading is not found, the block shows "Region not found".
 - The `heading:` key is case-insensitive. Its value is trimmed and may be wrapped in quotes. The first `heading:` line with a value wins. Every other line in the body is ignored.
 - The block shows the count and a detail line, for example `Under “Chapter 3”`. If the note cannot be read it shows "Word count unavailable".
 - The block refreshes through a `MarkdownRenderChild` when the note is edited (debounced), when its properties change and when the active note changes. When the note is open in an editor the block reads the live editor text. Otherwise it reads the cached file.
@@ -236,7 +242,6 @@ versions.json
 src/
   guards.ts              type guards shared across modules (isRecord)
   runtime.ts             builds the store and driver, registers every feature with Obsidian
-  types.ts               every exported type and interface
   block/
     block-controller.ts  keeps one wordcount block current; owns its note subscription
     block-model.ts       pure: reads the block's heading line, counts the note for a block
@@ -244,7 +249,6 @@ src/
     open-panel.ts        the "Open word count panel" command
   counting/
     count.ts             pure: region text + options -> word count
-    markdown-patterns.ts pure: frontmatter, fence and comment patterns shared by count.ts and region.ts
     note-count.ts        pure: note text + settings (+ per-note heading) -> NoteCount
     region.ts            pure: text + config -> region text
     summary.ts           pure: note count -> headline and detail line for the panel, blocks and status bar
@@ -267,6 +271,17 @@ src/
   status-bar/
     status-bar-controller.ts  keeps the item current; owns its subscriptions
     status-bar-model.ts       pure: count -> item text and tooltip
+  types/                 every exported constant, type and interface
+    index.ts             barrel: the path other modules import from
+    block.ts             the wordcount code block
+    counting.ts          counting and regions
+    markdown-patterns.ts Markdown patterns shared by the counters, region.ts and block-model.ts
+    panel.ts             the sidebar panel
+    runtime.ts           the running plugin
+    settings.ts          settings and saved data
+    status-bar.ts        the status bar item
+    timer.ts             the timer and sessions
+    watcher.ts           the note watcher
   timer/
     last-counts.ts       pure: remembers the session note's last count
     timer.ts             pure: timer state machine with injectable clock
@@ -312,7 +327,7 @@ Rules are in `Code Style Guide.md`.
 - A class file is named for the class in PascalCase, puts the class first, then supporting functions, with methods alphabetized. Every other file is kebab-case.
 - A command file puts `buildInvokeCommand` first.
 - Test files are not laid out this way.
-- Shared helpers have one definition each: the frontmatter, fence and comment patterns in `counting/markdown-patterns.ts`, `isRecord` in `guards.ts`, `buildSummary` in `counting/summary.ts`, `MINUTE_MS` in `timer.ts`.
+- Shared helpers have one definition each: the frontmatter, fence and comment patterns in `types/markdown-patterns.ts`, `isRecord` in `guards.ts`, `buildSummary` in `counting/summary.ts`, `MINUTE_MS` in `types/timer.ts`.
 - Source is grouped by purpose under `src/`: `counting/`, `obsidian/`, `panel/`, `settings/`, `timer/`, `watcher/`, `commands/`.
 
 ## 7. Tooling
