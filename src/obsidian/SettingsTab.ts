@@ -7,7 +7,6 @@ import {
 	type Plugin,
 	type SettingDefinitionItem
 } from 'obsidian';
-import {   } from '../settings/settings';
 import {
 	MAX_COUNTDOWN_MINUTES,
 	MIN_COUNTDOWN_MINUTES,
