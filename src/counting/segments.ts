@@ -3,8 +3,11 @@
  * frontmatter, fenced code and footnote definitions. Imports nothing from
  * Obsidian.
  */
-import { FENCE_OPEN, FRONTMATTER } from './markdown-patterns';
-import type { TextSegment } from '../types';
+import {
+	FENCE_OPEN,
+	FRONTMATTER,
+	type TextSegment,
+} from '../types';
 
 /******************************************************************************
  * Declared Variables and Constants

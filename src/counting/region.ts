@@ -1,17 +1,14 @@
 /** @file Pure extraction of the region of a note that is counted, set by sentinel comments or a heading. */
-
 import {
 	FENCE_OPEN,
 	FRONTMATTER,
 	HTML_COMMENT,
-	OBSIDIAN_COMMENT
-} from './markdown-patterns';
-import type {
-	HeadingRegion,
-	RegionConfig,
-	RegionMarkers,
-	RegionResult,
-	SourceRange
+	OBSIDIAN_COMMENT,
+	type HeadingRegion,
+	type RegionConfig,
+	type RegionMarkers,
+	type RegionResult,
+	type SourceRange
 } from '../types';
 
 /******************************************************************************

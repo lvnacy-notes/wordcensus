@@ -1,16 +1,10 @@
+/** @file Adapter that builds the `wordcount` code block processor. */
 import type { App, MarkdownPostProcessorContext } from 'obsidian';
-import { createBlockController } from '../block/block-controller';
-import { parseBlockSource } from '../block/block-model';
 import { readNoteText } from './note-source';
 import { WordCountBlock } from './WordCountBlock';
+import { createBlockController } from '../block/block-controller';
+import { parseBlockSource } from '../block/block-model';
 import type { NoteWatcher, Store } from '../types';
-
-/******************************************************************************
- * Declared Variables and Constants
-******************************************************************************/
-
-/** The code block language that marks a word count block. */
-export const BLOCK_LANGUAGE = 'wordcount';
 
 /******************************************************************************
  * Functions

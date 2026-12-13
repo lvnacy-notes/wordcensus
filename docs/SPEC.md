@@ -20,7 +20,7 @@ Word Census is an Obsidian plugin that counts words only inside a defined region
 - Every settings edit goes through the store, which runs `normalizeSettings`.
 - The settings tab uses the declarative settings API (`getSettingDefinitions`) and has no `display()`.
 - Bundler: esbuild. Test runner: Vitest.
-- Exported types and interfaces live in `src/types.ts`. Test-only ones live in `src/test/test-types.ts`.
+- Exported constants, types and interfaces live in `src/types/`, re-exported from its barrel. Test-only ones live in `src/test/test-types.ts`.
 
 ## 3. Regions
 
@@ -242,7 +242,6 @@ versions.json
 src/
   guards.ts              type guards shared across modules (isRecord)
   runtime.ts             builds the store and driver, registers every feature with Obsidian
-  types.ts               every exported type and interface
   block/
     block-controller.ts  keeps one wordcount block current; owns its note subscription
     block-model.ts       pure: reads the block's heading line, counts the note for a block
@@ -250,7 +249,6 @@ src/
     open-panel.ts        the "Open word count panel" command
   counting/
     count.ts             pure: region text + options -> word count
-    markdown-patterns.ts pure: frontmatter, fence and comment patterns shared by count.ts and region.ts
     note-count.ts        pure: note text + settings (+ per-note heading) -> NoteCount
     region.ts            pure: text + config -> region text
     summary.ts           pure: note count -> headline and detail line for the panel, blocks and status bar
@@ -273,6 +271,17 @@ src/
   status-bar/
     status-bar-controller.ts  keeps the item current; owns its subscriptions
     status-bar-model.ts       pure: count -> item text and tooltip
+  types/                 every exported constant, type and interface
+    index.ts             barrel: the path other modules import from
+    block.ts             the wordcount code block
+    counting.ts          counting and regions
+    markdown-patterns.ts Markdown patterns shared by the counters, region.ts and block-model.ts
+    panel.ts             the sidebar panel
+    runtime.ts           the running plugin
+    settings.ts          settings and saved data
+    status-bar.ts        the status bar item
+    timer.ts             the timer and sessions
+    watcher.ts           the note watcher
   timer/
     last-counts.ts       pure: remembers the session note's last count
     timer.ts             pure: timer state machine with injectable clock
@@ -318,7 +327,7 @@ Rules are in `Code Style Guide.md`.
 - A class file is named for the class in PascalCase, puts the class first, then supporting functions, with methods alphabetized. Every other file is kebab-case.
 - A command file puts `buildInvokeCommand` first.
 - Test files are not laid out this way.
-- Shared helpers have one definition each: the frontmatter, fence and comment patterns in `counting/markdown-patterns.ts`, `isRecord` in `guards.ts`, `buildSummary` in `counting/summary.ts`, `MINUTE_MS` in `timer.ts`.
+- Shared helpers have one definition each: the frontmatter, fence and comment patterns in `types/markdown-patterns.ts`, `isRecord` in `guards.ts`, `buildSummary` in `counting/summary.ts`, `MINUTE_MS` in `types/timer.ts`.
 - Source is grouped by purpose under `src/`: `counting/`, `obsidian/`, `panel/`, `settings/`, `timer/`, `watcher/`, `commands/`.
 
 ## 7. Tooling

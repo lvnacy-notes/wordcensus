@@ -1,22 +1,16 @@
-/**
- * @file Pure counting of a region's words and characters; imports nothing from Obsidian.
- *
- * `countWords` returns the number of words in a region's text after removing
- * Markdown machinery: frontmatter, comments, link URLs, list markers,
- * footnote references, block ids, HTML tags, and so on.
- *
- * A word is a run of non-whitespace containing at least one letter or number,
- * so "well-known" and "don't" count once each. Scripts written without spaces
- * between words (Chinese, Japanese, Thai, ...) are segmented with
- * `Intl.Segmenter`, or counted as one word per character where it is
- * unavailable.
- */
+/** @file Pure counting of a region's words and characters. */
 import { countCharacters } from './characters';
+import {
+	processFootnoteDefinitions,
+	splitFences,
+	stripFrontmatter
+} from './segments';
 import {
 	AUTOLINK,
 	BLOCKQUOTE,
 	BLOCK_ID,
 	CALLOUT,
+	DEFAULT_COUNT_OPTIONS,
 	EMBED_WIKILINK,
 	FOOTNOTE_REFERENCE,
 	HTML_COMMENT,
@@ -25,15 +19,7 @@ import {
 	LINK_REFERENCE_DEFINITION,
 	OBSIDIAN_COMMENT,
 	REFERENCE_LINK,
-	WIKILINK
-} from './markdown-patterns';
-import {
-	processFootnoteDefinitions,
-	splitFences,
-	stripFrontmatter
-} from './segments';
-import {
-	DEFAULT_COUNT_OPTIONS,
+	WIKILINK,
 	type CountOptions,
 	type TextCounts,
 	type WordSegmenter

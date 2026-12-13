@@ -4,6 +4,11 @@
  * Imports nothing from Obsidian.
  */
 import {
+	processFootnoteDefinitions,
+	splitFences,
+	stripFrontmatter
+} from './segments';
+import {
 	AUTOLINK,
 	BLOCKQUOTE,
 	BLOCK_ID,
@@ -16,18 +21,11 @@ import {
 	LINK_REFERENCE_DEFINITION,
 	OBSIDIAN_COMMENT,
 	REFERENCE_LINK,
-	WIKILINK
-} from './markdown-patterns';
-import {
-	processFootnoteDefinitions,
-	splitFences,
-	stripFrontmatter
-} from './segments';
-import type {
-	CharacterCounts,
-	CountOptions,
-	TextForm,
-	TokenStore
+	WIKILINK,
+	type CharacterCounts,
+	type CountOptions,
+	type TextForm,
+	type TokenStore
 } from '../types';
 
 /******************************************************************************

@@ -1,5 +1,4 @@
 /** @file Turns a note's count into the headline and detail line shown by the panel, blocks and status bar. */
-
 import type {
 	DisplayOptions,
 	NoteCount,

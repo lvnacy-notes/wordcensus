@@ -1,4 +1,4 @@
-/** Wires the plugin's features together. `main.ts` only starts and stops it. */
+/** @file Wiring that registers the plugin's features with Obsidian. */
 
 import {
 	Notice,
@@ -7,7 +7,7 @@ import {
 } from 'obsidian';
 import { buildInvokeCommand as buildOpenPanelCommand } from './commands/open-panel';
 import { readBaselines, readNote } from './obsidian/note-source';
-import { BLOCK_LANGUAGE, buildProcessor } from './obsidian/processor';
+import { buildProcessor } from './obsidian/processor';
 import { WordCensusSettingTab } from './obsidian/SettingsTab';
 import { buildStatusBar } from './obsidian/status-bar';
 import { WordCensusView } from './obsidian/View';
@@ -17,6 +17,7 @@ import { createStore } from './settings/store';
 import { createSessionTracker } from './timer/session-tracker';
 import { createTimerDriver } from './timer/timer-driver';
 import {
+	BLOCK_LANGUAGE,
 	VIEW_TYPE,
 	type DriverEnvironment,
 	type NoteInfo,
