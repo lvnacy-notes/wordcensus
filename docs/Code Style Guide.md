@@ -82,8 +82,6 @@ If a module grows large enough to warrant organization but not large enough to s
 
 ## Import order
 
-Blank line between groups.
-
 1. `obsidian`
 2. External modules, by importance: `react`, then `vitest`, then the rest.
 3. Same-directory modules, alphabetized.
@@ -94,7 +92,7 @@ Blank line between groups.
 
 ## Types and interfaces
 
-If a type or interface is exported, it lives in `types.ts`. If `types.ts` becomes unwieldy, it becomes `types/` with members organized into modules by purpose and re-exported from a barrel, `index.ts`.
+If a constant, type, or interface is exported, it lives in `types.ts`. If `types.ts` becomes unwieldy, it becomes `types/` with members organized into modules by purpose and re-exported from a barrel, `index.ts`.
 
 ## List-breaking
 

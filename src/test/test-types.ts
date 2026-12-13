@@ -1,12 +1,16 @@
 /**
- * Exported types and interfaces used only by tests.
+ * Exported constants, types, and interfaces used only by tests.
  */
 
 import { buildBaselines } from './fakes';
+import type {
+	DriverEnvironment,
+	Persistence,
+	RegionSnapshot
+} from '../types';
 
 /** Saved baselines that cannot be restored, each named for what is wrong with it. */
 export const MALFORMED_BASELINES: Readonly<Record<string, unknown>> = Object.freeze({ 'an entry that is not valid': { ...buildBaselines(1), '010': { words: 1 } }, 'not an object': 5 });
-
 
 /** Every saved settings field set to a value of the wrong type. */
 export const MALFORMED_SETTINGS: Readonly<Record<string, unknown>> = Object.freeze({
@@ -25,12 +29,6 @@ export const MALFORMED_SETTINGS: Readonly<Record<string, unknown>> = Object.free
 	showStatusBar: [],
 	wordsPerPage: Infinity
 });
-
-import type {
-	DriverEnvironment,
-	Persistence,
-	RegionSnapshot
-} from '../types';
 
 export interface FakeEnvironment extends DriverEnvironment {
 	cancelled: number;

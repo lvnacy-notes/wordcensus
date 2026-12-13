@@ -1,4 +1,4 @@
-/** @file Exported types, interfaces and constants shared across the plugin's modules. */
+/** @file Exported types, interfaces, and constants shared across the plugin's modules. */
 
 /******************************************************************************
  * Declared Variables
