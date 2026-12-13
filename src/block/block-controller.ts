@@ -4,6 +4,13 @@ import { buildSummary } from '../counting/summary';
 import type { BlockController, BlockControllerDeps } from '../types';
 
 /******************************************************************************
+ * Declared Variables and Constants
+******************************************************************************/
+
+/** Headline shown when the note text cannot be read. */
+const UNAVAILABLE_MESSAGE = 'Word count unavailable';
+
+/******************************************************************************
  * Interfaces and Types
 ******************************************************************************/
 
@@ -13,13 +20,6 @@ interface BlockView {
 	headline: HTMLElement;
 	root: HTMLElement;
 }
-
-/******************************************************************************
- * Declared Variables and Constants
-******************************************************************************/
-
-/** Headline shown when the note text cannot be read. */
-const UNAVAILABLE_MESSAGE = 'Word count unavailable';
 
 /******************************************************************************
  * Functions
@@ -57,7 +57,11 @@ export function createBlockController(deps: BlockControllerDeps): BlockControlle
 			note,
 			deps.options,
 			settings
-		), settings);
+		), {
+			...settings,
+			showCharacters: false,
+			showPages: false
+		});
 		view.headline.textContent = summary.headline;
 		view.detail.textContent = summary.detail;
 	};

@@ -69,7 +69,7 @@ The Ratchet is in place as the philosophy defines it (Section 4). In this projec
 - Obsidian's and CodeMirror's own internals (see trust boundaries above).
 - CSS and visual output. The clock face's hand angles are computed by a pure function and are tested; how the SVG looks is not.
 - Trivial wrappers, for example a command registration that only calls a function.
-- The settings tab (`obsidian/SettingsTab.ts`), which only declares the settings and forwards reads and writes to the store. Its one piece of logic, routing every edit through `normalizeSettings`, now lives in `store.updateSettings` and is tested in `store.test.ts`.
+- The settings tab (`obsidian/SettingsTab.ts`), which only declares the settings, says which rows show, and forwards reads and writes to the store. The rule for the character rows (`usesCharacterChoices`) and the normalizing of every edit (`store.updateSettings`) live in pure modules and are tested there.
 - `obsidian/View.ts`, `obsidian/WordCountBlock.ts`, `obsidian/processor.ts`, `obsidian/note-source.ts`, `obsidian/watcher-sources.ts` and `commands/open-panel.ts`: thin shells over `ItemView`, `MarkdownRenderChild`, the vault and the command registry. Their logic lives in `panel-controller.ts`, `block-controller.ts`, `block-model.ts`, `note-count.ts` and `panel-model.ts`, which are tested.
 - `main.ts` and `runtime.ts`. `main.ts` is lifecycle only and `runtime.ts` is wiring only (construct the store, register features); any logic that creeps into either belongs in a pure module with its own tests.
 
@@ -82,6 +82,7 @@ Not tested yet, or deliberately pinned in prose rather than in a test. Revisit i
 | Setext headings (`Title` underlined with `===`) are not recognised as headings | A documented limitation (SPEC §3.2), not a behavior worth pinning with a test |
 | Indented (four-space) code blocks, a comment that contains a fence line, math | Documented limits (SPEC §5). Each would need a parser, not a regex |
 | Direct CRLF handling in the exported `extractSentinelRegions` and `extractHeadingRegion` | Covered through `extractRegion`, which shares the same one-line helper |
+| Settings rows showing and hiding as soon as a setting changes | The settings tab is excluded (above). Checked by hand |
 | How a `wordcount` block renders in Live Preview, and behavior on real mobile WebViews | Needs a real Obsidian or device. Checked by hand with before a release |
 
 ## When to expand

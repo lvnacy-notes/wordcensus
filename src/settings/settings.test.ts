@@ -7,7 +7,8 @@ import {
 import {
 	buildSaveData,
 	normalizeSettings,
-	timerFromData
+	timerFromData,
+	usesCharacterChoices
 } from './settings';
 import { buildBaselines, buildSettings } from '../test/fakes';
 import { createTimer, startTimer } from '../timer/timer';
@@ -327,5 +328,25 @@ describe('timerFromData', () => {
 		const result = timerFromData(raw, settings);
 
 		expect(result.stopwatch).toEqual({ accumulatedMs: 5000, startedAt: null });
+	});
+});
+
+describe('usesCharacterChoices', () => {
+	it('is true when the character count is shown', () => {
+		const settings = buildSettings({ showCharacters: true });
+
+		expect(usesCharacterChoices(settings)).toBe(true);
+	});
+
+	it('is true when a page is measured in characters', () => {
+		const settings = buildSettings({ pageUnit: 'characters' });
+
+		expect(usesCharacterChoices(settings)).toBe(true);
+	});
+
+	it('is false with characters hidden and pages measured in words', () => {
+		const settings = buildSettings({ showPages: true });
+
+		expect(usesCharacterChoices(settings)).toBe(false);
 	});
 });

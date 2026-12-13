@@ -12,6 +12,7 @@ import {
 	MAX_COUNTDOWN_MINUTES,
 	MIN_COUNTDOWN_MINUTES,
 	MINUTE_MS,
+	type DisplayOptions,
 	type PageUnit,
 	type SavedData,
 	type TimerState,
@@ -127,4 +128,15 @@ export function timerFromData(raw: unknown, settings: WordCensusSettings): Timer
 		return freshTimer(settings);
 	}
 	return restoreTimer(stored);
+}
+
+/**
+ * Says whether the spaces and formatting choices affect any figure: the
+ * character count is shown, or a page is measured in characters.
+ *
+ * @param display - The display settings.
+ * @returns True when the choices matter.
+ */
+export function usesCharacterChoices(display: DisplayOptions): boolean {
+	return display.showCharacters || display.pageUnit === 'characters';
 }

@@ -71,4 +71,94 @@ describe('buildSummary', () => {
 
 		expect(summary).toEqual({ detail: 'No heading “Draft” in this note', headline: 'Region not found' });
 	});
+
+	describe('headline figures', () => {
+		const figures = {
+			characters: 812,
+			charactersFormatted: 1100,
+			charactersFormattedNoSpaces: 900,
+			charactersNoSpaces: 700,
+			words: 142
+		};
+
+		it.each([
+			[
+				false,
+				false,
+				'142 words · 700 characters'
+			],
+			[
+				true,
+				false,
+				'142 words · 812 characters with spaces'
+			],
+			[
+				false,
+				true,
+				'142 words · 900 characters with formatting'
+			],
+			[
+				true,
+				true,
+				'142 words · 1100 characters with spaces and formatting'
+			]
+		])('labels the characters with spaces %s and formatting %s', (spaces, formatting, expected) => {
+			const display = buildSettings({
+				includeFormattingInCharacterCount: formatting,
+				includeSpacesInCharacterCount: spaces,
+				showCharacters: true
+			});
+
+			const summary = buildSummary(buildCount(figures), display);
+
+			expect(summary.headline).toBe(expected);
+		});
+
+		it('orders words, characters, then pages, with pages measured in words and rounded up', () => {
+			const display = buildSettings({
+				showCharacters: true,
+				showPages: true,
+				wordsPerPage: 100
+			});
+
+			const summary = buildSummary(buildCount(figures), display);
+
+			expect(summary.headline).toBe('142 words · 700 characters · 2 pages');
+		});
+
+		it.each([
+			[
+				false,
+				false,
+				'142 words · 7 pages'
+			],
+			[
+				true,
+				false,
+				'142 words · 9 pages'
+			],
+			[
+				false,
+				true,
+				'142 words · 9 pages'
+			],
+			[
+				true,
+				true,
+				'142 words · 11 pages'
+			]
+		])('measures pages in characters with spaces %s and formatting %s, without showing them', (spaces, formatting, expected) => {
+			const display = buildSettings({
+				charactersPerPage: 100,
+				includeFormattingInCharacterCount: formatting,
+				includeSpacesInCharacterCount: spaces,
+				pageUnit: 'characters',
+				showPages: true
+			});
+
+			const summary = buildSummary(buildCount(figures), display);
+
+			expect(summary.headline).toBe(expected);
+		});
+	});
 });

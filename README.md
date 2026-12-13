@@ -39,6 +39,21 @@ Frontmatter, comments (`<!-- -->` and `%% %%`), Markdown syntax and link URLs ar
 
 Hyphenated words and contractions count as one word. Chinese, Japanese, Thai and other scripts written without spaces are segmented properly where the device supports it.
 
+### Characters and pages
+
+The status bar and sidebar panel can show characters and an estimated page count after the word count, for example `142 words · 812 characters · 1 page`. Both are off by default and each has its own setting, which covers both places. A `wordcount` block still shows words only.
+
+**What counts as a character.** Frontmatter, comments, link URLs, link reference definitions, `wordcount` blocks and whatever the counting settings exclude (code blocks, footnotes, embeds) are never counted. Markdown syntax and HTML tags are left out unless **Include formatting in character count** is on. Spaces are left out unless **Include spaces in character count** is on, and then any run of whitespace counts as one space, with leading and trailing whitespace dropped. Text inside code is counted as written. An emoji is one character.
+
+With formatting on, a link's URL still isn't counted: `[here](url)` counts as `[here]()` and `[[target|alias]]` as `[[|alias]]`.
+
+**Pages are an estimate.** A page is 250 words by default, the mass market standard: US Letter, 12-point type, 1-inch margins, double-spaced. The count is rounded up. To change what a page is, set **Page unit**:
+
+- **Words:** set **Words per page**.
+- **Characters:** set **Characters per page** (1500 to start). The two character settings above decide whether spaces and formatting are counted, whether or not characters are shown.
+
+Each unit keeps its own number when you switch between them.
+
 ### Sidebar panel and timers
 
 Open it with the **Open word count panel** command. It shows the region's count and which mode matched, an analog clock, and three timers that run independently of one another:
@@ -72,7 +87,7 @@ The block never counts itself.
 
 ### Status bar
 
-On desktop, the status bar shows the active note's count. It can be turned off in the settings.
+On desktop, the status bar shows the active note's count, with characters and pages if they are switched on. It can be turned off in the settings.
 
 ## Settings
 
@@ -84,7 +99,14 @@ On desktop, the status bar shows the active note's count. It can be turned off i
 | Include embeds | Count the text of embed links. |
 | Default countdown | Minutes the countdown starts from. |
 | Keep timer across restarts | Save the timer and bring it back, paused, when Obsidian reopens. |
-| Show status bar item | Show the word count in the status bar. Desktop only. |
+| Show status bar item | Show the count in the status bar. Desktop only. |
+| Show character count | Show characters in the status bar and sidebar panel. Off by default. |
+| Include spaces in character count | Count the spaces between words. Off by default. Shown when characters are shown or measure a page. |
+| Include formatting in character count | Count Markdown syntax and HTML tags. Off by default. Shown when characters are shown or measure a page. |
+| Show page count | Show an estimated page count in the status bar and sidebar panel. Off by default. |
+| Page unit | Measure a page in words or characters. Words by default. |
+| Words per page | Words on one page. 250 by default. Shown when the page unit is words. |
+| Characters per page | Characters on one page. 1500 by default. Shown when the page unit is characters. |
 
 ## Order of precedence
 
