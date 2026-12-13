@@ -10,7 +10,8 @@ import { buildSettings, fakePersistence } from '../test/fakes';
 import type {
 	BlockController,
 	BlockOptions,
-	NoteText
+	NoteText,
+	WordCensusSettings
 } from '../types';
 
 interface Setup {
@@ -55,8 +56,8 @@ async function flush(): Promise<void> {
 	}
 }
 
-async function buildSetup(options: BlockOptions = { heading: null }): Promise<Setup> {
-	const { persistence } = fakePersistence(buildSettings());
+async function buildSetup(options: BlockOptions = { heading: null }, settings: WordCensusSettings = buildSettings()): Promise<Setup> {
+	const { persistence } = fakePersistence(settings);
 	const store = createStore(persistence, () => 0);
 	await store.load();
 
@@ -109,6 +110,16 @@ describe('createBlockController', () => {
 
 		expect(text(host, '.wordcensus-block-count')).toBe('8 words');
 		expect(text(host, '.wordcensus-block-detail')).toBe('Whole note');
+	});
+
+	it('shows words only, whatever the character and page toggles say', async () => {
+		const settings = buildSettings({ showCharacters: true, showPages: true });
+		const { controller, host } = await buildSetup({ heading: null }, settings);
+
+		controller.open(host);
+		await flush();
+
+		expect(text(host, '.wordcensus-block-count')).toBe('8 words');
 	});
 
 	it('shows the count under the block\'s heading', async () => {

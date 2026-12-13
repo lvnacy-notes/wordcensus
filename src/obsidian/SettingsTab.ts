@@ -7,6 +7,7 @@ import {
 	type Plugin,
 	type SettingDefinitionItem
 } from 'obsidian';
+import { usesCharacterChoices } from '../settings/settings';
 import {
 	MAX_COUNTDOWN_MINUTES,
 	MIN_COUNTDOWN_MINUTES,
@@ -110,11 +111,66 @@ export class WordCensusSettingTab extends PluginSettingTab {
 			{
 				type: 'group',
 				heading: 'Display',
-				items: [{
-					name: 'Show status bar item',
-					desc: 'Show the word count in the status bar. Desktop only.',
-					control: { type: 'toggle', key: 'showStatusBar' }
-				}]
+				items: [
+					{
+						name: 'Show status bar item',
+						desc: 'Show the count in the status bar. Desktop only.',
+						control: { type: 'toggle', key: 'showStatusBar' }
+					},
+					{
+						name: 'Show character count',
+						desc: 'Show characters in the status bar and sidebar panel. Frontmatter, comments, link URLs, link reference definitions, wordcount blocks and whatever the counting settings exclude are never counted. A run of whitespace counts as one space, leading and trailing whitespace is dropped, and an emoji is one character.',
+						control: { type: 'toggle', key: 'showCharacters' }
+					},
+					{
+						name: 'Include spaces in character count',
+						desc: 'Count the spaces between words. Off counts no whitespace at all.',
+						visible: () => usesCharacterChoices(this.store.settings),
+						control: { type: 'toggle', key: 'includeSpacesInCharacterCount' }
+					},
+					{
+						name: 'Include formatting in character count',
+						desc: 'Count Markdown syntax and HTML tags, such as heading and list markers, emphasis, link brackets and table pipes.',
+						visible: () => usesCharacterChoices(this.store.settings),
+						control: { type: 'toggle', key: 'includeFormattingInCharacterCount' }
+					},
+					{
+						name: 'Show page count',
+						desc: 'Show an estimated page count in the status bar and sidebar panel.',
+						control: { type: 'toggle', key: 'showPages' }
+					},
+					{
+						name: 'Page unit',
+						desc: 'What a page is measured in.',
+						control: {
+							type: 'dropdown',
+							key: 'pageUnit',
+							options: { characters: 'Characters', words: 'Words' }
+						}
+					},
+					{
+						name: 'Words per page',
+						desc: 'The default of 250 is the mass market standard.',
+						visible: () => this.store.settings.pageUnit === 'words',
+						control: {
+							type: 'number',
+							key: 'wordsPerPage',
+							min: 1,
+							step: 1
+						}
+					},
+					{
+						name: 'Characters per page',
+						desc: 'Spaces and formatting are counted as chosen for the character count.',
+						visible: () => this.store.settings.pageUnit === 'characters',
+						control: {
+							type: 'number',
+							key: 'charactersPerPage',
+							min: 1,
+							step: 1
+						}
+					}
+				]
 			}
 		];
 	}
@@ -143,14 +199,17 @@ export class WordCensusSettingTab extends PluginSettingTab {
 	}
 
 	/**
-	 * Saves a settings change through the store. A failure is logged and
-	 * reported in a notice.
+	 * Saves a settings change through the store and shows or hides the rows
+	 * that depend on it. A failure is logged and reported in a notice.
 	 *
 	 * @param change - The settings to change.
 	 */
 	private async updateSettings(change: Partial<WordCensusSettings>): Promise<void> {
 		try {
-			await this.store.updateSettings(change);
+			const saved = this.store.updateSettings(change);
+			// The store holds the new value before the save finishes.
+			this.refreshDomState();
+			await saved;
 		} catch (error) {
 			console.error('Word Census: failed to save settings', error);
 			new Notice('Word Census: failed to save your settings. Please try again.');

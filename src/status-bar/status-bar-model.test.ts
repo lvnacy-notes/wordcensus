@@ -43,4 +43,45 @@ describe('buildStatusContent', () => {
 
 		expect(content?.text).toBe('Region not found');
 	});
+
+	it.each([
+		[
+			false,
+			false,
+			'142 words · 700 characters (region)'
+		],
+		[
+			true,
+			false,
+			'142 words · 812 characters with spaces (region)'
+		],
+		[
+			false,
+			true,
+			'142 words · 900 characters with formatting (region)'
+		],
+		[
+			true,
+			true,
+			'142 words · 1100 characters with spaces and formatting (region)'
+		]
+	])('marks the region once, after the characters with spaces %s and formatting %s', (spaces, formatting, expected) => {
+		const display = buildSettings({
+			includeFormattingInCharacterCount: formatting,
+			includeSpacesInCharacterCount: spaces,
+			showCharacters: true
+		});
+		const region = count({
+			characters: 812,
+			charactersFormatted: 1100,
+			charactersFormattedNoSpaces: 900,
+			charactersNoSpaces: 700,
+			mode: 'sentinel',
+			pairs: 1
+		});
+
+		const content = buildStatusContent(region, display);
+
+		expect(content?.text).toBe(expected);
+	});
 });

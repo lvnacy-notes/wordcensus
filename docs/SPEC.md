@@ -107,6 +107,21 @@ Each result of `extractRegion` and `extractHeadingRegion` also carries `ranges`,
 
 `DisplayOptions` holds the settings that change how figures are shown and never what is counted: the character and page toggles, which the status bar and sidebar panel share, the two character-count choices, the page unit and the page sizes. `WordCensusSettings` includes it. `buildSummary(count, display)` and `buildStatusContent(count, display)` take it.
 
+### 3.7 Headline
+
+The panel's region summary and the status bar show the same headline: words, then characters if `showCharacters` is on, then pages if `showPages` is on, joined with ` · `. Zero and every number but one take the plural. A missing region reads "Region not found" alone. An inline block shows words only.
+
+`includeSpacesInCharacterCount` and `includeFormattingInCharacterCount` choose the character figure and its label:
+
+| Spaces | Formatting | Label | `NoteCount` field |
+|:--|:--|:--|:--|
+| off | off | `812 characters` | `charactersNoSpaces` |
+| on | off | `812 characters with spaces` | `characters` |
+| off | on | `812 characters with formatting` | `charactersFormattedNoSpaces` |
+| on | on | `812 characters with spaces and formatting` | `charactersFormatted` |
+
+Pages are `estimatePages(amount, perPage)` (`counting/pages.ts`), the amount divided by the page size and rounded up. The amount is the words, or with `pageUnit` set to `characters` the character figure above. Pages are worked out for display and are not held in `NoteCount`.
+
 ## 4. What counts as a word
 
 **Always excluded**
@@ -134,7 +149,7 @@ Each result of `extractRegion` and `extractHeadingRegion` also carries `ranges`,
 
 A custom `ItemView` in the right sidebar. Top to bottom:
 
-1. **Region summary:** the region count, the mode that matched (sentinel, heading or whole note) and the heading name if there is one.
+1. **Region summary:** the headline (3.7), the mode that matched (sentinel, heading or whole note) and the heading name if there is one.
 2. **Mode selector:** one pill with three buttons: Stopwatch, Countdown, Session.
 3. **Analog clock face:** an SVG clock that scales to the panel width.
 4. **Mode data:** see the table below.
@@ -208,7 +223,7 @@ A fenced code block with the language `wordcount` renders the count in place:
 
 ### 5.4 Status bar (desktop only)
 
-An item such as `142 words (region)`, with a tooltip showing the mode and the matched region. The `(region)` suffix appears when the count covers only part of the note. It is not created on mobile.
+An item showing the headline (3.7), such as `142 words · 812 characters (region)`, with a tooltip showing the mode and the matched region. The `(region)` suffix appears when the count covers only part of the note. It is not created on mobile.
 
 ### 5.5 Commands
 
@@ -225,10 +240,17 @@ An item such as `142 words (region)`, with a tooltip showing the mode and the ma
 | Default countdown | 25 | Whole minutes, 1 to 1440. The length of a new countdown. It can also be changed in the panel while a countdown is stopped |
 | Keep timer across restarts | off | Saves the timer and restores it paused |
 | Show status bar item | on | Desktop only |
+| Show character count | off | Status bar and sidebar panel |
+| Include spaces in character count | off | Row shown when `showCharacters` is on or `pageUnit` is `characters` |
+| Include formatting in character count | off | Row shown when `showCharacters` is on or `pageUnit` is `characters` |
+| Show page count | off | Status bar and sidebar panel |
+| Page unit | words | `words` or `characters` |
+| Words per page | 250 | Whole number, at least 1. Row shown when the unit is `words` |
+| Characters per page | 1500 | Whole number, at least 1. Row shown when the unit is `characters` |
 
 **Saved data.** Settings are top-level fields in `data.json`. A `timer` field is present only when "keep timer" is on. Everything read back is untrusted: a field of the wrong type falls back to its default, the countdown length is rounded and clamped, unknown fields are dropped, and the plugin always loads.
 
-**The tab** (`SettingsTab.ts`) describes its controls with `getSettingDefinitions`. The counting settings sit unheaded at the top. Timer and Display are groups. The tab overrides `getControlValue` and `setControlValue` to read from and write to the store. Pending debounced edits are applied when the tab closes.
+**The tab** (`SettingsTab.ts`) describes its controls with `getSettingDefinitions`. The counting settings sit unheaded at the top. Timer and Display are groups. The tab overrides `getControlValue` and `setControlValue` to read from and write to the store. Pending debounced edits are applied when the tab closes. A row that depends on another setting has a `visible` function, and the tab calls `refreshDomState()` on every change.
 
 ## 6. Code structure
 
