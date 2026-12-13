@@ -92,7 +92,7 @@ If a module grows large enough to warrant organization but not large enough to s
 
 ## Types and interfaces
 
-If a constant, type, or interface is exported, it lives in `types.ts`. If `types.ts` becomes unwieldy, it becomes `types/` with members organized into modules by purpose and re-exported from a barrel, `index.ts`.
+If a constant, type, or interface is exported, it lives in `types/`. `types/` is organized according to service, based on codebase organization. Recognize the convention and follow it.
 
 ## List-breaking
 

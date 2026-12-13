@@ -6,7 +6,7 @@
 import {
 	FENCE_OPEN,
 	FRONTMATTER,
-	type TextSegment,
+	type TextSegment
 } from '../types';
 
 /******************************************************************************
