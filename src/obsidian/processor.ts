@@ -4,7 +4,11 @@ import { readNoteText } from './note-source';
 import { openNote } from './open-note';
 import { WordCountBlock } from './WordCountBlock';
 import { createBlockController } from '../block/block-controller';
-import { parseBlockSource, usesSession } from '../block/block-model';
+import {
+	parseBlockSource,
+	usesSession,
+	watchedPaths
+} from '../block/block-model';
 import type {
 	NoteWatcher,
 	Store,
@@ -54,12 +58,11 @@ export function buildProcessor(
 			store,
 			subscribeTimer: (handler) => driver.subscribe(handler),
 			// Watches the note the block sits in, and the session's note when the block shows it.
-			watchNotes: (handler) => watcher.watch(handler, { paths: () => {
-				const { binding } = store.timer.session;
-				return session && binding !== null
-					? [ctx.sourcePath, binding.path]
-					: [ctx.sourcePath];
-			} })
+			watchNotes: (handler) => watcher.watch(handler, { paths: () => watchedPaths(
+				ctx.sourcePath,
+				session,
+				store.timer.session.binding
+			) })
 		});
 		ctx.addChild(new WordCountBlock(el, controller));
 	};

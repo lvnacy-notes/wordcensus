@@ -213,6 +213,25 @@ describe('buildPanelModel', () => {
 			expect(model.rows).toContainEqual({ label: 'Region words', value: '1600' });
 		});
 
+		it('counts Words written with the bound note\'s settings and Region words with the active note\'s', () => {
+			const timer = startTimer(
+				{ ...createTimer(), mode: 'session' },
+				T0,
+				{ baselines: buildBaselines(1000, { '110': 1500 }), path: 'novel.md' }
+			);
+			const bound = { ...buildNote({ words: 1600 }, 'novel.md'), settings: buildSettings({ includeCodeBlocks: true }) };
+
+			const model = buildPanelModel(buildInput('session', {
+				active: buildNote({ words: 40 }, 'other.md'),
+				bound,
+				now: T0 + 2 * MINUTE,
+				timer
+			}));
+
+			expect(model.rows).toContainEqual({ label: 'Words written', value: '+100' });
+			expect(model.rows).toContainEqual({ label: 'Region words', value: '40' });
+		});
+
 		it('shows dashes for the figures of a session whose region was missing at the start', () => {
 			const timer = startTimer(
 				{ ...createTimer(), mode: 'session' },

@@ -38,6 +38,7 @@ function line(text: string, link: string | null = null): BlockLine {
 	return {
 		detail: '',
 		link,
+		strong: false,
 		text
 	};
 }
@@ -88,6 +89,19 @@ describe('createBlockView', () => {
 
 		expect(host.querySelector('a')).toBeNull();
 		expect(opened).toEqual([]);
+	});
+
+	it('sets a line in bold only while the line asks for it', () => {
+		const { host, view } = buildView();
+		view.update([{ ...line('412 words'), strong: true }, line('2 pages')]);
+		/** Gets the text of each bold element. */
+		const bold = () => Array.from(host.querySelectorAll('.is-strong'), (element) => element.textContent);
+		const before = bold();
+
+		view.update([line('No active session')]);
+
+		expect(before).toEqual(['412 words']);
+		expect(bold()).toEqual([]);
 	});
 
 	it('removes the block when destroyed', () => {

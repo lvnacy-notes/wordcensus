@@ -89,6 +89,8 @@ export interface BlockLine {
 	detail: string;
 	/** The path of the note the line links to, or null for a line that is not a link. */
 	link: string | null;
+	/** Whether `text` is set in bold, as the word count is. */
+	strong: boolean;
 	text: string;
 }
 

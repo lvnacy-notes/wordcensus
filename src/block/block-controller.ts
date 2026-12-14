@@ -111,6 +111,7 @@ export function createBlockController(deps: BlockControllerDeps): BlockControlle
 			view?.update([{
 				detail: '',
 				link: null,
+				strong: true,
 				text: UNAVAILABLE_MESSAGE
 			}]);
 			return;

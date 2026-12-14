@@ -10,6 +10,7 @@ import {
 	type BlockSettings,
 	type NoteCount,
 	type NoteText,
+	type SessionBinding,
 	type WordCensusSettings
 } from '../types';
 
@@ -249,6 +250,23 @@ function readToggle(key: ToggleSetting, value: string): BlockSettings | null {
  */
 function unquote(raw: string): string {
 	return raw.trim().replace(SURROUNDING_QUOTES, '$2').trim();
+}
+
+/**
+ * Gets the notes a block follows: the note it sits in, and the session's note
+ * when the block shows the session.
+ *
+ * @param sourcePath - The path of the note the block sits in.
+ * @param showsSession - Whether the block lists a session figure.
+ * @param binding - The session's note binding, or `null` for none.
+ * @returns The paths whose changes redraw the block.
+ */
+export function watchedPaths(
+	sourcePath: string,
+	showsSession: boolean,
+	binding: SessionBinding | null
+): string[] {
+	return showsSession && binding !== null ? [sourcePath, binding.path] : [sourcePath];
 }
 
 /**

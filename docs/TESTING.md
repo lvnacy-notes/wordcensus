@@ -85,7 +85,7 @@ Not tested yet, or deliberately pinned in prose rather than in a test. Revisit i
 | Settings rows showing and hiding as soon as a setting changes | The settings tab is excluded (above). Checked by hand |
 | How a `wordcount` block renders in Live Preview, and behavior on real mobile WebViews | Needs a real Obsidian or device. Checked by hand with before a release |
 | A `wordcount` block inside a callout or blockquote does not set the note's heading or settings. Its own figures still use them | Note-level reading only finds fences outside quote markers |
-| Clicking the `Session note` link in Live Preview, and with a duplicated tab | Needs a real Obsidian. `open-note.test.ts` covers the choice of tab against a fake workspace |
+| Clicking the `Session note` link in Live Preview, and with a duplicated tab | Needs a real Obsidian. `open-note.test.ts` covers the choice of tab against the mocked workspace |
 
 ## When to expand
 

@@ -7,7 +7,11 @@ import {
 } from 'vitest';
 import { createBlockController } from './block-controller';
 import { createStore } from '../settings/store';
-import { createTimer, startTimer } from '../timer/timer';
+import {
+	createTimer,
+	pauseTimer,
+	startTimer
+} from '../timer/timer';
 import {
 	buildBaselines,
 	buildSettings,
@@ -384,10 +388,48 @@ describe('createBlockController', () => {
 			controller.open(host);
 			await flush();
 
+			store.replaceTimer(pauseTimer(store.timer, 30_000));
 			timers[0]?.handler();
 			await flush();
 
+			expect(text(host, '.wordcensus-block-count')).toBe('2 words this session (paused)');
 			expect(reads).toHaveLength(1);
+		});
+
+		it('shows dashes, not the old note\'s figures, while a new session note is read', async () => {
+			const {
+				controller,
+				host,
+				state,
+				store,
+				timers
+			} = await buildSetup({ display: ['session-words'] });
+			state.sessionNote = buildNote('one two three', 'other.md');
+			startSession(store, 'other.md');
+			controller.open(host);
+			await flush();
+			state.gate = new Promise<void>(() => undefined);
+
+			startSession(store, 'third.md');
+			timers[0]?.handler();
+			timers[0]?.handler();
+
+			expect(text(host, '.wordcensus-block-count')).toBe('— words this session');
+		});
+
+		it('follows the timer exactly once after closing and reopening', async () => {
+			const {
+				controller,
+				host,
+				timers
+			} = await buildSetup({ display: ['session-time'] });
+
+			controller.open(host);
+			controller.close();
+			controller.open(host);
+			await flush();
+
+			expect(timers.filter((timer) => !timer.stopped)).toHaveLength(1);
 		});
 
 		it('uses the block\'s own note for a session bound to it', async () => {

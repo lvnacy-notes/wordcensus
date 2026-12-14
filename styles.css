@@ -19,8 +19,12 @@
 }
 
 .wordcensus-block-count {
-	font-weight: var(--font-semibold);
+	font-weight: var(--font-normal);
 	font-variant-numeric: tabular-nums;
+}
+
+.wordcensus-block-count.is-strong {
+	font-weight: var(--font-semibold);
 }
 
 .wordcensus-block-detail {
@@ -32,7 +36,7 @@
 	display: none;
 }
 
-   .wordcensus-clock {
+.wordcensus-clock {
 	display: block;
 	width: 100%;
 	height: auto;

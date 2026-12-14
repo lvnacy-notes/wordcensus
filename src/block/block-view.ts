@@ -52,6 +52,7 @@ export function createBlockView(host: HTMLElement, onLink: (path: string) => voi
 				links.set(main, line.link);
 			}
 			main.textContent = line.text;
+			main.classList.toggle('is-strong', line.strong);
 			row.children[1].textContent = line.detail;
 		});
 		while (root.children.length > lines.length) {

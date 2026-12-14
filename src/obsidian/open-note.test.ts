@@ -1,62 +1,69 @@
 /** @file Tests which tab a session's note is shown in. */
-import type { App } from 'obsidian';
+import { App, WorkspaceLeaf } from 'obsidian-test-mocks/obsidian';
 import {
+	afterEach,
 	describe,
 	expect,
-	it
+	it,
+	vi
 } from 'vitest';
 import { openNote } from './open-note';
 
 /**
- * Builds a workspace with the given tabs and a vault holding `a.md`.
+ * Builds an app whose vault holds `a.md`, with the given tabs open.
  *
- * @param states - The view state of each open tab.
- * @returns The app and the actions taken on it.
+ * @param tabs - The view type and note of each tab.
+ * @returns The app and its tabs.
  */
-function buildApp(states: { state?: Record<string, unknown>; type: string }[]) {
-	const actions: string[] = [];
-	const leaves = states.map((state, index) => ({ getViewState: () => state, index }));
-	const app = {vault: { getFileByPath: (path: string) => path === 'a.md' ? { path } : null },workspace: {
-		getLeaf: (kind: string) => ({ openFile: (file: { path: string }) => {
-			actions.push(`open ${ file.path } in ${ kind }`);
-			return Promise.resolve();
-		} }),
-		iterateAllLeaves: (callback: (leaf: typeof leaves[number]) => void) => leaves.forEach(callback),
-		revealLeaf: (leaf: typeof leaves[number]) => {
-			actions.push(`reveal ${ leaf.index }`);
-			return Promise.resolve();
-		},
-		setActiveLeaf: (leaf: typeof leaves[number]) => actions.push(`activate ${ leaf.index }`)
-	}} as unknown as App;
-	return { actions, app };
+async function buildApp(tabs: { file: string; type: string }[] = []) {
+	const app = App.createConfigured__({ files: { 'a.md': '' } });
+	const leaves: WorkspaceLeaf[] = [];
+	for (const { file, type } of tabs) {
+		const leaf = app.workspace.getLeaf('tab');
+		await leaf.setViewState({ state: { file }, type });
+		leaves.push(leaf);
+	}
+	return { app, leaves };
 }
 
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
 describe('openNote', () => {
-	it('activates the first Markdown tab showing the note, matched on its view state', async () => {
-		const { actions, app } = buildApp([
-			{ state: { file: 'a.md' }, type: 'backlink' },
-			{ state: { file: 'a.md' }, type: 'markdown' },
-			{ state: { file: 'a.md' }, type: 'markdown' }
+	it('reveals the first Markdown tab showing the note, matched on its view state', async () => {
+		const { app, leaves } = await buildApp([
+			{ file: 'a.md', type: 'backlink' },
+			{ file: 'a.md', type: 'markdown' },
+			{ file: 'a.md', type: 'markdown' }
 		]);
+		const reveal = vi.spyOn(app.workspace, 'revealLeaf');
+		const open = vi.spyOn(WorkspaceLeaf.prototype, 'openFile');
 
-		await openNote(app, 'a.md');
+		await openNote(app.asOriginalType__(), 'a.md');
 
-		expect(actions).toEqual(['activate 1', 'reveal 1']);
+		expect(reveal).toHaveBeenCalledExactlyOnceWith(leaves[1]);
+		expect(app.workspace.activeLeaf).toBe(leaves[1]);
+		expect(open).not.toHaveBeenCalled();
 	});
 
 	it('opens the note in a new tab when no tab shows it', async () => {
-		const { actions, app } = buildApp([{ state: { file: 'b.md' }, type: 'markdown' }]);
+		const { app } = await buildApp([{ file: 'b.md', type: 'markdown' }]);
+		const getLeaf = vi.spyOn(app.workspace, 'getLeaf');
+		const open = vi.spyOn(WorkspaceLeaf.prototype, 'openFile');
 
-		await openNote(app, 'a.md');
+		await openNote(app.asOriginalType__(), 'a.md');
 
-		expect(actions).toEqual(['open a.md in tab']);
+		expect(getLeaf).toHaveBeenCalledExactlyOnceWith('tab');
+		expect(open.mock.calls.map(([file]) => file.path)).toEqual(['a.md']);
 	});
 
 	it('does nothing for a note that no longer exists', async () => {
-		const { actions, app } = buildApp([]);
+		const { app } = await buildApp();
+		const getLeaf = vi.spyOn(app.workspace, 'getLeaf');
 
-		await openNote(app, 'gone.md');
+		await openNote(app.asOriginalType__(), 'gone.md');
 
-		expect(actions).toEqual([]);
+		expect(getLeaf).not.toHaveBeenCalled();
 	});
 });

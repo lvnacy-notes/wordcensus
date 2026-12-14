@@ -249,6 +249,8 @@ A fenced code block with the language `wordcount` renders the count in place:
 - Both character options follow `includeFormattingInCharacterCount`.
 - A missing region puts one "Region not found" line in place of the word, character and page figures.
 
+Only the word count is in bold: the `word-count` line, or the single line of a block without a `display` list. Every other line is in regular weight.
+
 **Session figures**
 
 - They show the running session, whichever note it is bound to. With none active, one "No active session" line stands for them all. A session ended by the deletion of its note is not active.

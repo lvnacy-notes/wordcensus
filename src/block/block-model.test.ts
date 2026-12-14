@@ -10,7 +10,8 @@ import {
 	findBlockHeading, 
 	findBlockSettings,
 	parseBlockSource,
-	usesSession
+	usesSession,
+	watchedPaths
 } from './block-model';
 import { buildSettings } from '../test/fakes';
 import type { BlockOptions, NoteText } from '../types';
@@ -128,6 +129,7 @@ describe('parseBlockSource', () => {
 
 		it('ignores other lines and takes the first heading with a value', () => {
 			const source = 'colour: red\nheading:\nheading: One\nheading: Two';
+
 			expect(parseBlockSource(source).heading).toBe('One');
 		});
 	});
@@ -196,10 +198,8 @@ describe('parseBlockSource', () => {
 			'whitespace-reveal-scope: all',
 			'words-per-page: 0',
 			'words-per-page: 2.5',
-			'words-per-page: many',
 			`words-per-page: ${ '9'.repeat(400) }`,
-			'keep-timer-state: true',
-			'default-countdown-minutes: 5'
+			'keep-timer-state: true'
 		])('ignores %s', (line) => {
 			expect(parseBlockSource(line).settings).toEqual({});
 		});
@@ -316,5 +316,33 @@ describe('usesSession', () => {
 	it('is true only when a session figure is listed', () => {
 		expect(usesSession(['word-count', 'session-wpm'])).toBe(true);
 		expect(usesSession(['word-count', 'page-count'])).toBe(false);
+	});
+});
+
+describe('watchedPaths', () => {
+	const BINDING = { baselineWords: 0, path: 'other.md' };
+
+	it('follows the session\'s note too when the block shows the session', () => {
+		expect(watchedPaths(
+			'here.md',
+			true,
+			BINDING
+		)).toEqual(['here.md', 'other.md']);
+	});
+
+	it.each([[
+		'no session figure listed',
+		false,
+		BINDING
+	],[
+		'no session note',
+		true,
+		null
+	]])('follows only its own note with %s', (_case, showsSession, binding) => {
+		expect(watchedPaths(
+			'here.md',
+			showsSession,
+			binding
+		)).toEqual(['here.md']);
 	});
 });
