@@ -26,9 +26,11 @@ export const DEFAULT_SETTINGS: Readonly<WordCensusSettings> = Object.freeze({
 	includeSpacesInCharacterCount: false,
 	keepTimerState: false,
 	pageUnit: 'words',
+	revealWhitespace: false,
 	showCharacters: false,
 	showPages: false,
 	showStatusBar: true,
+	whitespaceRevealScope: 'region',
 	wordsPerPage: 250
 });
 
@@ -37,6 +39,13 @@ export const MAX_COUNTDOWN_MINUTES = MAX_COUNTDOWN_MS / MINUTE_MS;
 
 /** The shortest allowed default countdown, in minutes. */
 export const MIN_COUNTDOWN_MINUTES = 1;
+
+/******************************************************************************
+ * Types
+ *****************************************************************************/
+
+/** Where whitespace is revealed: in the counted region, or the whole note. */
+export type WhitespaceRevealScope = 'region' | 'note';
 
 /******************************************************************************
  * Interfaces
@@ -52,10 +61,14 @@ export interface DisplayOptions {
 	includeSpacesInCharacterCount: boolean;
 	/** What a page is measured in. */
 	pageUnit: PageUnit;
+	/** Draw a glyph for each whitespace character in the editor. */
+	revealWhitespace: boolean;
 	/** Show the character count in the status bar and sidebar panel. */
 	showCharacters: boolean;
 	/** Show the page count in the status bar and sidebar panel. */
 	showPages: boolean;
+	/** Where whitespace is revealed. */
+	whitespaceRevealScope: WhitespaceRevealScope;
 	/** Words on a page, when a page is measured in words. Whole, at least 1. */
 	wordsPerPage: number;
 }

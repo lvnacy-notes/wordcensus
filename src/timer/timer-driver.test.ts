@@ -1,3 +1,4 @@
+/** @file Tests how the timer is run in real time. */
 import {
 	describe,
 	expect,
@@ -24,6 +25,12 @@ interface Harness {
 	store: Store;
 }
 
+/**
+ * Creates a started driver over a store and a fake environment.
+ *
+ * @param initial - The saved data.
+ * @returns The driver, the environment and the store.
+ */
 async function buildHarness(initial: unknown = undefined): Promise<Harness> {
 	const { persistence, saved } = fakePersistence(initial);
 	const environment = fakeEnvironment();
@@ -218,15 +225,19 @@ describe('createTimerDriver', () => {
 			expect(environment.cancelled).toBe(1);
 		});
 
-		it('measures the final figures against the baseline for the settings in effect', async () => {
+		it('measures the final figures against the baseline taken with the include choices of the last count, whatever is saved', async () => {
 			const {
 				driver,
 				environment,
 				store
-			} = await buildHarness({ includeCodeBlocks: true });
+			} = await buildHarness();
 			driver.selectMode('session');
 			driver.start({ baselines: buildBaselines(100, { '110': 600 }), path: 'Drafts/Draft.md' });
-			environment.notes.set('Drafts/Draft.md', buildSnapshot(640));
+			environment.notes.set('Drafts/Draft.md', buildSnapshot(640, { include: {
+				includeCodeBlocks: true,
+				includeEmbeds: false,
+				includeFootnotes: true
+			} }));
 
 			driver.endSession('Drafts/Draft.md');
 

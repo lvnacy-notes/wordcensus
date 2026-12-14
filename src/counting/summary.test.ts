@@ -4,7 +4,11 @@ import {
 	expect,
 	it
 } from 'vitest';
-import { buildSummary } from './summary';
+import {
+	buildSummary,
+	estimateCountPages,
+	formatAmount
+} from './summary';
 import { buildNoteCount, buildSettings } from '../test/fakes';
 import type { NoteCount } from '../types';
 
@@ -160,5 +164,25 @@ describe('buildSummary', () => {
 
 			expect(summary.headline).toBe(expected);
 		});
+	});
+});
+
+describe('estimateCountPages', () => {
+	it('gives no pages for a missing region', () => {
+		const count = buildCount({ words: null });
+
+		expect(estimateCountPages(count, DISPLAY)).toBeNull();
+	});
+
+	it('measures a found region in the page unit', () => {
+		const display = buildSettings({ wordsPerPage: 50 });
+
+		expect(estimateCountPages(buildCount(), display)).toBe(3);
+	});
+});
+
+describe('formatAmount', () => {
+	it('shows a dash, in the plural, for an unavailable total', () => {
+		expect(formatAmount(null, 'page')).toBe('— pages');
 	});
 });

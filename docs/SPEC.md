@@ -109,7 +109,7 @@ Each result of `extractRegion` and `extractHeadingRegion` also carries `ranges`,
 
 ### 3.7 Headline
 
-The panel's region summary and the status bar show the same headline: words, then characters if `showCharacters` is on, then pages if `showPages` is on, joined with ` · `. Zero and every number but one take the plural. A missing region reads "Region not found" alone. An inline block shows words only.
+The panel's region summary and the status bar show the same headline: words, then characters if `showCharacters` is on, then pages if `showPages` is on, joined with ` · `. Zero and every number but one take the plural. A missing region reads "Region not found" alone. An inline block shows words only, unless its `display` list asks for more (5.3).
 
 `includeSpacesInCharacterCount` and `includeFormattingInCharacterCount` choose the character figure and its label:
 
@@ -121,6 +121,14 @@ The panel's region summary and the status bar show the same headline: words, the
 | on | on | `812 characters with spaces and formatting` | `charactersFormatted` |
 
 Pages are `estimatePages(amount, perPage)` (`counting/pages.ts`), the amount divided by the page size and rounded up. The amount is the words, or with `pageUnit` set to `characters` the character figure above. Pages are worked out for display and are not held in `NoteCount`.
+
+### 3.8 Settings in effect
+
+A `wordcount` block can set settings for its note (5.3). For each setting, the value in effect is the one from the first block in the note that sets it, else the saved one. The status bar, sidebar panel, blocks and sessions all use the values in effect, which `NoteInfo` carries. A block never changes what is saved.
+
+Blocks are found in the note's text outside other fences and frontmatter (`findBlockSettings` and `findBlockHeading`, `block/block-model.ts`). A block setting is read for: the three include choices, the two character-count choices, the page unit and page sizes, `show-status-bar`, `show-characters`, `show-pages`, `reveal-whitespace` and `whitespace-reveal-scope`. The timer settings belong to the vault and cannot be set by a block.
+
+`revealWhitespace` and `whitespaceRevealScope` are saved and can be set by a block, and have no effect and no settings row yet.
 
 ## 4. What counts as a word
 
@@ -217,13 +225,44 @@ A fenced code block with the language `wordcount` renders the count in place:
   ````
 
   A block with `heading:` counts under that heading in every case, even when the note has sentinels. Matching follows 3.2. If the heading is not found, the block shows "Region not found".
-- The `heading:` key is case-insensitive. Its value is trimmed and may be wrapped in quotes. The first `heading:` line with a value wins. Every other line in the body is ignored.
-- The block shows the count and a detail line, for example `Under “Chapter 3”`. If the note cannot be read it shows "Word count unavailable".
-- The block refreshes through a `MarkdownRenderChild` when the note is edited (debounced), when its properties change and when the active note changes. When the note is open in an editor the block reads the live editor text. Otherwise it reads the cached file.
+- The body takes a `heading:` line, a `display:` list and setting lines, in any order. Names, and every value but the heading, are case-insensitive. Values are trimmed and may be wrapped in quotes. Where a heading or setting is given twice, the first valid line wins. Unknown names and invalid values are ignored.
+- A setting line is the setting's name in kebab case, for example `words-per-page: 300`. Toggles take `true` or `false`, `page-unit` takes `words` or `characters`, `whitespace-reveal-scope` takes `region` or `note`, and page sizes are whole numbers of at least 1.
+- The block counts with its own setting lines over the values in effect for the note (3.8).
+- Without a `display` list, or with no valid option in it, the block shows the word count and a detail line, for example `Under “Chapter 3”`. If the note cannot be read it shows "Word count unavailable".
+- The block refreshes through a `MarkdownRenderChild` when the note is edited (debounced), when its properties change, when settings change and when the active note changes. When the note is open in an editor the block reads the live editor text. Otherwise it reads the cached file.
+
+**The `display` list**
+
+`display:` stands alone on its line, followed by lines beginning with `-`. Blank lines are skipped and the list ends at the first other line. Each option shows once, on its own line, in the order listed, whatever the display toggles say.
+
+| Option | Line |
+|:--|:--|
+| `word-count` | `34 words`, with the region beside it |
+| `char-count` | `5400 characters`, never with spaces |
+| `char-count-with-spaces` | `5400 characters with spaces` |
+| `page-count` | `11 pages` |
+| `session-time` | `24:10 session time` |
+| `session-words` | `312 words this session` |
+| `session-wpm` | `13 words per minute` |
+| `session-characters` | `1520 characters this session`, labelled as in 3.7 |
+
+- Both character options follow `includeFormattingInCharacterCount`.
+- A missing region puts one "Region not found" line in place of the word, character and page figures.
+
+Only the word count is in bold: the `word-count` line, or the single line of a block without a `display` list. Every other line is in regular weight.
+
+**Session figures**
+
+- They show the running session, whichever note it is bound to. With none active, one "No active session" line stands for them all. A session ended by the deletion of its note is not active.
+- They count the bound note's own region, never the block's `heading:`, with the values in effect for that note and the block's setting lines on top.
+- A paused session adds `(paused)` to the time line, or to the first session line when the time is not listed.
+- A figure that cannot be measured shows `—`. A session with no note shows its time.
+- When the bound note is not the block's note, `Session note: <title>` follows the last session line. It activates the tab showing that note, loaded or not, or opens a new tab (`obsidian/open-note.ts`).
+- Only a block listing a session option follows the timer. A tick redraws the block without reading the note again.
 
 ### 5.4 Status bar (desktop only)
 
-An item showing the headline (3.7), such as `142 words · 812 characters (region)`, with a tooltip showing the mode and the matched region. The `(region)` suffix appears when the count covers only part of the note. It is not created on mobile.
+An item showing the headline (3.7), such as `142 words · 812 characters (region)`, with a tooltip showing the mode and the matched region. The `(region)` suffix appears when the count covers only part of the note. It is not created on mobile. It is hidden when `showStatusBar` in effect for the active note is off.
 
 ### 5.5 Commands
 
@@ -248,7 +287,7 @@ An item showing the headline (3.7), such as `142 words · 812 characters (region
 | Words per page | 250 | Whole number, at least 1. Row shown when the unit is `words` |
 | Characters per page | 1500 | Whole number, at least 1. Row shown when the unit is `characters` |
 
-**Saved data.** Settings are top-level fields in `data.json`. A `timer` field is present only when "keep timer" is on. Everything read back is untrusted: a field of the wrong type falls back to its default, the countdown length is rounded and clamped, unknown fields are dropped, and the plugin always loads.
+**Saved data.** Settings are top-level fields in `data.json`, including `revealWhitespace` (off) and `whitespaceRevealScope` (`region`), which have no row yet (3.8). A `timer` field is present only when "keep timer" is on. Everything read back is untrusted: a field of the wrong type falls back to its default, the countdown length is rounded and clamped, unknown fields are dropped, and the plugin always loads.
 
 **The tab** (`SettingsTab.ts`) describes its controls with `getSettingDefinitions`. The counting settings sit unheaded at the top. Timer and Display are groups. The tab overrides `getControlValue` and `setControlValue` to read from and write to the store. Pending debounced edits are applied when the tab closes. A row that depends on another setting has a `visible` function, and the tab calls `refreshDomState()` on every change.
 
@@ -261,21 +300,35 @@ main.ts                  onload and onunload only
 styles.css               panel, clock and inline-block styling
 manifest.json
 versions.json
+version-bump.js
+esbuild.config.js
+eslint.config.js
+vitest.config.js
+tsconfig.json
 src/
   guards.ts              type guards shared across modules (isRecord)
+  paths.ts               pure: vault path helpers
   runtime.ts             builds the store and driver, registers every feature with Obsidian
   block/
-    block-controller.ts  keeps one wordcount block current; owns its note subscription
-    block-model.ts       pure: reads the block's heading line, counts the note for a block
+    block-controller.ts  keeps one wordcount block current; owns its note and timer subscriptions
+    block-lines.ts       pure: count + display list + session -> the block's lines
+    block-model.ts       pure: parses a block's source, finds what a note's blocks set, counts for a block
+    block-view.ts        renders a block's lines as DOM and reports link clicks
   commands/
     open-panel.ts        the "Open word count panel" command
   counting/
-    count.ts             pure: region text + options -> word count
+    characters.ts        pure: region text -> the four character figures
+    choices.ts           pure: a note's region counted with every include choice
+    count.ts             pure: region text + options -> words and characters
     note-count.ts        pure: note text + settings (+ per-note heading) -> NoteCount
-    region.ts            pure: text + config -> region text
-    summary.ts           pure: note count -> headline and detail line for the panel, blocks and status bar
+    pages.ts             pure: amount + page size -> pages
+    region.ts            pure: text + config -> region text and ranges
+    segments.ts          pure: splits note text into prose, code and wordcount fences
+    summary.ts           pure: note count -> headline, detail line and labelled figures
   obsidian/              the Obsidian-facing layer
+    activateView.ts      reveals the sidebar view
     note-source.ts       reads notes from the vault
+    open-note.ts         activates the tab showing a note, or opens one
     processor.ts         builds the wordcount code-block callback
     SettingsTab.ts       the settings tab
     status-bar.ts        adds the status bar item and builds its controller
@@ -306,19 +359,22 @@ src/
     watcher.ts           the note watcher
   timer/
     last-counts.ts       pure: remembers the session note's last count
+    session-tracker.ts   keeps the session note's latest counts while a session is active
     timer.ts             pure: timer state machine with injectable clock
     timer-driver.ts      ticks the timer in real time (injected scheduler, clock, foreground and background hooks, notices)
   watcher/
     note-watcher.ts      pure: one shared watcher over injected sources
   test/
-    fakes.ts             buildSettings(), the malformed-settings fixture, fakePersistence(), fakeEnvironment()
-    region-count.test.ts integration tests
+    block-settings.test.ts  integration: block settings across reading, baselines, panel and block
+    fakes.ts             shared builders and fakes
+    region-count.test.ts integration: region extraction feeding the counter
     test-types.ts        types used only by tests
 docs/
   Code Style Guide.md
   LVNACY Testing Philosophy.md
   SPEC.md
   TESTING.md
+  graphics/
 .coverage/
   baseline.json
   check-coverage-ratchet.js
@@ -339,7 +395,7 @@ The panel, the status bar and every `wordcount` block watch notes through one `N
 
 ### 6.2 Pure modules
 
-`count.ts`, `region.ts`, `summary.ts`, `timer.ts`, `store.ts`, `panel-model.ts`, `note-count.ts`, `block-model.ts`, `status-bar-model.ts` and `note-watcher.ts` import nothing from Obsidian.
+`count.ts`, `region.ts`, `summary.ts`, `timer.ts`, `store.ts`, `panel-model.ts`, `note-count.ts`, `block-model.ts`, `block-lines.ts`, `status-bar-model.ts` and `note-watcher.ts` import nothing from Obsidian.
 
 ### 6.3 Module layout
 

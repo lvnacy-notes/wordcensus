@@ -16,6 +16,7 @@ import {
 	type PageUnit,
 	type SavedData,
 	type TimerState,
+	type WhitespaceRevealScope,
 	type WordCensusSettings
 } from '../types';
 
@@ -83,9 +84,11 @@ export function normalizeSettings(raw: unknown): WordCensusSettings {
 		includeSpacesInCharacterCount: booleanOr(stored.includeSpacesInCharacterCount, DEFAULT_SETTINGS.includeSpacesInCharacterCount),
 		keepTimerState: booleanOr(stored.keepTimerState, DEFAULT_SETTINGS.keepTimerState),
 		pageUnit: pageUnitOr(stored.pageUnit, DEFAULT_SETTINGS.pageUnit),
+		revealWhitespace: booleanOr(stored.revealWhitespace, DEFAULT_SETTINGS.revealWhitespace),
 		showCharacters: booleanOr(stored.showCharacters, DEFAULT_SETTINGS.showCharacters),
 		showPages: booleanOr(stored.showPages, DEFAULT_SETTINGS.showPages),
 		showStatusBar: booleanOr(stored.showStatusBar, DEFAULT_SETTINGS.showStatusBar),
+		whitespaceRevealScope: revealScopeOr(stored.whitespaceRevealScope, DEFAULT_SETTINGS.whitespaceRevealScope),
 		wordsPerPage: pageSizeOr(stored.wordsPerPage, DEFAULT_SETTINGS.wordsPerPage)
 	};
 }
@@ -112,6 +115,17 @@ function pageSizeOr(value: unknown, fallback: number): number {
  */
 function pageUnitOr(value: unknown, fallback: PageUnit): PageUnit {
 	return value === 'words' || value === 'characters' ? value : fallback;
+}
+
+/**
+ * Reads where whitespace is revealed from an unknown value.
+ *
+ * @param value - The value to read.
+ * @param fallback - The result when `value` is not a known scope.
+ * @returns `value` if it is `region` or `note`, otherwise `fallback`.
+ */
+function revealScopeOr(value: unknown, fallback: WhitespaceRevealScope): WhitespaceRevealScope {
+	return value === 'region' || value === 'note' ? value : fallback;
 }
 
 /**

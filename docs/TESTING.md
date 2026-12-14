@@ -14,7 +14,7 @@ Named, not inferred from folder names (philosophy Section 2). These get tested h
 | 4 | **Counting degrades gracefully where `Intl.Segmenter` is missing** (older mobile WebViews) | Mobile-first: the counter must not throw on a runtime the author does not test on (outside our control) | Covered |
 | 5 | **Timer accounting** (`timer.ts`): elapsed time comes from timestamps, paused time is never counted, a restored timer comes back paused, a countdown stops at zero, a session's net figures are measured against the baseline taken with the same include choices, malformed saved timer data is normalized (`restoreTimer`), and a session saved with one word baseline still restores | Background throttling on mobile makes tick-counting wrong, and corrupted time is user-visible (silent and wrong) | Covered |
 | 6 | **Settings survive malformed or legacy data** (`normalizeSettings`), including the page unit and page sizes, and handing the saved timer to `restoreTimer` | A bad `data.json` must never stop the plugin loading or show `NaN` (destructive) | Covered |
-| 7 | **View and processor lifecycles do not leak**: open, close and reopen the sidebar; unload a `wordcount` block | Leaked listeners and intervals accumulate silently across a long session (cumulative) | Sidebar panel covered (`panel/panel-controller.test.ts`: closing releases the timer and note subscriptions, reopening leaves exactly one, a late note read is ignored). `block/block-controller.test.ts` covers the same for a `wordcount` block: closing stops watching, reopening leaves one, a late read is ignored |
+| 7 | **View and processor lifecycles do not leak**: open, close and reopen the sidebar; unload a `wordcount` block | Leaked listeners and intervals accumulate silently across a long session (cumulative) | Sidebar panel covered (`panel/panel-controller.test.ts`: closing releases the timer and note subscriptions, reopening leaves exactly one, a late note read is ignored). `block/block-controller.test.ts` covers the same for a `wordcount` block: closing stops watching and following the timer, reopening leaves one, a late or overtaken read is ignored |
 
 ## Trust boundaries in this project
 
@@ -27,7 +27,7 @@ Test our usage, not the dependency (philosophy Section 3). Here that means:
 ## Layout
 
 - Co-located by default: `counting/count.ts` + `counting/count.test.ts`.
-- `src/test/` holds the tests where more than one module cooperates and the assertion is about the combination. They sit directly in it with no subfolder, because everything else is co-located and there is nothing to separate them from. Currently `region-count.test.ts`: region extraction feeding the counter. A `conf.test.ts`, if one is ever raised, would sit beside them.
+- `src/test/` holds the tests where more than one module cooperates and the assertion is about the combination. They sit directly in it with no subfolder, because everything else is co-located and there is nothing to separate them from. Currently `region-count.test.ts`: region extraction feeding the counter, and `block-settings.test.ts`: a block setting changed mid-session, through to the panel and block figures. A `conf.test.ts`, if one is ever raised, would sit beside them.
 - `src/test/fakes.ts` holds `buildSettings()`, the shared malformed-settings fixture `MALFORMED_SETTINGS`, `fakePersistence()` and `fakeEnvironment()`. `src/test/test-types.ts` holds the exported types the tests use.
 - The Vitest glob `src/**/*.test.ts` covers both locations.
 
@@ -36,9 +36,9 @@ Test our usage, not the dependency (philosophy Section 3). Here that means:
 - **Build tool: esbuild**, a hard rule for Obsidian plugins (philosophy Section 9). Vitest handles tests only. Vite appears in `devDependencies` because Vitest runs on it, and it is never used to build.
 - **No React.** The DOM-facing tests (clock face, sidebar view, processor) follow the same rule of one case per logical branch, and the cleanup rule applies: anything a test adds to the document is removed in an explicit `afterEach`.
 - **Time-dependent logic** (`timer.ts`) takes `now` as an argument instead of reading a clock, so tests pass explicit timestamps and need neither fake timers nor waits. `timer-driver.ts` takes its scheduler, clock, foreground and background hooks as injected fakes (`fakeEnvironment()`), so its tests need neither fake timers nor waits either.
-- **Pure modules** need no Obsidian fakes: `counting/` (`count.ts`, `region.ts`, `note-count.ts`, `summary.ts`), `settings/` (`settings.ts`, `store.ts`, with persistence and the clock injected), `timer/` (`timer.ts`, `timer-driver.ts`, `last-counts.ts`), `watcher/` (`note-watcher.ts`, whose Obsidian events are injected as fakes) and `panel/` (`panel-model.ts`, `clock-face.ts`, `panel.ts`, `panel-controller.ts`), `block/` (`block-model.ts`, `block-controller.ts`) and `status-bar/` (`status-bar-model.ts`, `status-bar-controller.ts`).
-- **DOM-facing modules** (`clock-face.ts`, `panel.ts`, `panel-controller.ts`, `block-controller.ts`) run under jsdom. `panel.ts` and `block-controller.ts` build elements with Obsidian's global `createEl`, which `obsidian-test-mocks` provides through its Vitest setup file.
-- **Obsidian-facing modules** are `obsidian/` (`note-source.ts`, `processor.ts`, `SettingsTab.ts`, `status-bar.ts`, `View.ts`, `watcher-sources.ts`, `WordCountBlock.ts`), `commands/`, `runtime.ts` and `main.ts`.
+- **Pure modules** need no Obsidian fakes: `counting/` (`count.ts`, `region.ts`, `note-count.ts`, `summary.ts`), `settings/` (`settings.ts`, `store.ts`, with persistence and the clock injected), `timer/` (`timer.ts`, `timer-driver.ts`, `last-counts.ts`), `watcher/` (`note-watcher.ts`, whose Obsidian events are injected as fakes) and `panel/` (`panel-model.ts`, `clock-face.ts`, `panel.ts`, `panel-controller.ts`), `block/` (`block-model.ts`, `block-lines.ts`, `block-controller.ts`) and `status-bar/` (`status-bar-model.ts`, `status-bar-controller.ts`).
+- **DOM-facing modules** (`clock-face.ts`, `panel.ts`, `panel-controller.ts`, `block-controller.ts`, `block-view.ts`) run under jsdom. `panel.ts` and `block-view.ts` build elements with Obsidian's global `createEl`, which `obsidian-test-mocks` provides through its Vitest setup file.
+- **Obsidian-facing modules** are `obsidian/` (`note-source.ts`, `processor.ts`, `SettingsTab.ts`, `status-bar.ts`, `View.ts`, `watcher-sources.ts`, `WordCountBlock.ts`, `open-note.ts`, `activateView.ts`), `commands/`, `runtime.ts` and `main.ts`.
 
 ## Vitest configuration
 
@@ -80,10 +80,12 @@ Not tested yet, or deliberately pinned in prose rather than in a test. Revisit i
 | Gap | Reason |
 |:----|:-------|
 | Setext headings (`Title` underlined with `===`) are not recognised as headings | A documented limitation (SPEC §3.2), not a behavior worth pinning with a test |
-| Indented (four-space) code blocks, a comment that contains a fence line, math | Documented limits (SPEC §5). Each would need a parser, not a regex |
+| Indented (four-space) code blocks, a comment that contains a fence line, math | Documented limits (SPEC §4). Each would need a parser, not a regex |
 | Direct CRLF handling in the exported `extractSentinelRegions` and `extractHeadingRegion` | Covered through `extractRegion`, which shares the same one-line helper |
 | Settings rows showing and hiding as soon as a setting changes | The settings tab is excluded (above). Checked by hand |
 | How a `wordcount` block renders in Live Preview, and behavior on real mobile WebViews | Needs a real Obsidian or device. Checked by hand with before a release |
+| A `wordcount` block inside a callout or blockquote does not set the note's heading or settings. Its own figures still use them | Note-level reading only finds fences outside quote markers |
+| Clicking the `Session note` link in Live Preview, and with a duplicated tab | Needs a real Obsidian. `open-note.test.ts` covers the choice of tab against the mocked workspace |
 
 ## When to expand
 

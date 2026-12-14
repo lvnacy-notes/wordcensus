@@ -113,6 +113,12 @@ describe('normalizeSettings', () => {
 		expect(result[field]).toBe(false);
 	});
 
+	it('keeps the whitespace settings', () => {
+		const result = normalizeSettings({ revealWhitespace: true, whitespaceRevealScope: 'note' });
+
+		expect(result).toMatchObject({ revealWhitespace: true, whitespaceRevealScope: 'note' });
+	});
+
 	it('trims whitespace around the heading', () => {
 		const raw = { heading: '  Chapter 3  ' };
 

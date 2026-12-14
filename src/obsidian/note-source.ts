@@ -1,14 +1,13 @@
 /**
- * Reads notes from the vault: their text, properties, and counts. Watching for
+ * @file Reads notes from the vault: their text, properties, and counts. Watching for
  * changes is in `watcher-sources.ts`.
  */
-
 import {
 	MarkdownView,
 	TFile,
 	type App
 } from 'obsidian';
-import { findBlockHeading } from '../block/block-model';
+import { findBlockHeading, findBlockSettings } from '../block/block-model';
 import { countChoices } from '../counting/choices';
 import { describeNote } from '../counting/note-count';
 import type {
@@ -83,11 +82,13 @@ export async function readBaselines(
 
 /**
  * Reads the text of the note at `path`, or of the active note when `path` is
- * omitted, along with the heading it should be counted under: a `wordcount` block's heading, else the note's own heading property.
+ * omitted, along with the heading it should be counted under (a `wordcount`
+ * block's heading, else the note's own heading property) and the settings its
+ * blocks set.
  *
  * @param app - The Obsidian application instance.
  * @param path - The note's vault path; omit for the active note.
- * @returns The note's text, path, title, and heading override, or `null` when there is no such Markdown note.
+ * @returns The note's text, path, title, heading override and block settings, or `null` when there is no such Markdown note.
  */
 export async function readNoteText(app: App, path?: string): Promise<NoteText | null> {
 	const file = path === undefined
@@ -98,6 +99,7 @@ export async function readNoteText(app: App, path?: string): Promise<NoteText | 
 	}
 	const text = await readText(app, file);
 	return {
+		blockSettings: findBlockSettings(text),
 		headingOverride: findBlockHeading(text) ?? readHeadingOverride(app, file),
 		path: file.path,
 		text,

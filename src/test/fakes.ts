@@ -79,6 +79,7 @@ export function buildNoteInfo(path: string, words: number): NoteInfo {
 	return {
 		count: buildNoteCount(buildCounts(words)),
 		path,
+		settings: buildSettings(),
 		title: path.replace(/\.md$/, '')
 	};
 }
@@ -104,6 +105,11 @@ export function buildSnapshot(words: number | null, overrides: Partial<RegionSna
 	return {
 		counts: words === null ? null : buildCounts(words),
 		heading: null,
+		include: {
+			includeCodeBlocks: DEFAULT_SETTINGS.includeCodeBlocks,
+			includeEmbeds: DEFAULT_SETTINGS.includeEmbeds,
+			includeFootnotes: DEFAULT_SETTINGS.includeFootnotes
+		},
 		markers: { ends: 0, starts: 0 },
 		mode: 'note',
 		...overrides

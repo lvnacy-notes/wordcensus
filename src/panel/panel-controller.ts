@@ -29,9 +29,8 @@ export function createPanelController(deps: PanelControllerDeps): PanelControlle
 		panel?.update(buildPanelModel({
 			active,
 			bound,
-			display: store.settings,
 			now: deps.now(),
-			options: store.settings,
+			settings: store.settings,
 			timer: store.timer
 		}));
 	};

@@ -22,7 +22,11 @@ export function createSessionTracker(deps: SessionTrackerDeps): SessionTracker {
 	let held = false;
 	let release: (() => void) | null = null;
 
-	/** The path of the session's note, or null. */
+	/**
+	 * Gets the path of the session's note.
+	 *
+	 * @returns The path, or `null`.
+	 */
 	const target = (): string | null => deps.store.timer.session.binding?.path ?? null;
 
 	/** Reads the session's note and remembers its figures; a read overtaken by a later one is dropped. */
@@ -36,7 +40,7 @@ export function createSessionTracker(deps: SessionTrackerDeps): SessionTracker {
 		}
 		const note = await deps.read(followed);
 		if (note !== null && token === latest) {
-			counts.remember(note.path, snapshotOf(note.count));
+			counts.remember(note.path, snapshotOf(note.count, note.settings));
 			held = true;
 		}
 	};
@@ -55,15 +59,23 @@ export function createSessionTracker(deps: SessionTrackerDeps): SessionTracker {
 			release = deps.watch(refreshQuietly);
 			refreshQuietly();
 		},
+		
 		/** Stops following changes. */
 		end(): void {
 			release?.();
 			release = null;
 		},
-		/** Follows the note from `oldPath` to `newPath`. */
+
+		/**
+		 * Follows the note.
+		 *
+		 * @param oldPath - The path before the move.
+		 * @param newPath - The path after the move.
+		 */
 		move(oldPath, newPath): void {
 			counts.move(oldPath, newPath);
 		},
+
 		/** The latest figures read for the note at `path`. */
 		snapshot: (path) => held ? counts.recall(path) : null,
 		/** Reads the note again when the session counts a different one. */

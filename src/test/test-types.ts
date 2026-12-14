@@ -1,7 +1,4 @@
-/**
- * Exported constants, types, and interfaces used only by tests.
- */
-
+/** @file Exported constants, types, and interfaces used only by tests. */
 import { buildBaselines } from './fakes';
 import type {
 	DriverEnvironment,
@@ -24,9 +21,11 @@ export const MALFORMED_SETTINGS: Readonly<Record<string, unknown>> = Object.free
 	includeSpacesInCharacterCount: 0,
 	keepTimerState: 'true',
 	pageUnit: 'pages',
+	revealWhitespace: 'yes',
 	showCharacters: 'false',
 	showPages: null,
 	showStatusBar: [],
+	whitespaceRevealScope: 'all',
 	wordsPerPage: Infinity
 });
 

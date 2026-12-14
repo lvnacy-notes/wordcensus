@@ -1,11 +1,7 @@
 /** @file Exported constants and interfaces of the sidebar panel. */
 
-import type {
-	CountOptions,
-	NoteInfo,
-	PanelSummary
-} from './counting';
-import type { DisplayOptions, Store } from './settings';
+import type { NoteInfo, PanelSummary } from './counting';
+import type { Store, WordCensusSettings } from './settings';
 import type {
 	SessionBaselines,
 	TimerDriver,
@@ -94,11 +90,9 @@ export interface PanelInput {
 	active: NoteInfo | null;
 	/** The note the session is bound to, with its current count, or null when unbound. */
 	bound: NoteInfo | null;
-	/** The settings the figures are shown with. */
-	display: DisplayOptions;
 	now: number;
-	/** The counting options the notes are counted with. */
-	options: CountOptions;
+	/** The saved settings, used when there is no note to take values from. */
+	settings: WordCensusSettings;
 	timer: TimerState;
 }
 

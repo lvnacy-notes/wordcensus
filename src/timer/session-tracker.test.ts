@@ -8,8 +8,12 @@ import {
 import { createSessionTracker } from './session-tracker';
 import { createTimer, startTimer } from './timer';
 import { createStore } from '../settings/store';
-import { buildNoteInfo, fakePersistence } from '../test/fakes';
-import type { NoteInfo,TimerState } from '../types';
+import {
+	buildNoteInfo,
+	buildSettings,
+	fakePersistence
+} from '../test/fakes';
+import type { NoteInfo, TimerState } from '../types';
 
 const T0 = 1_000_000;
 
@@ -104,6 +108,21 @@ describe('createSessionTracker', () => {
 
 		expect(reads).toEqual(['a.md']);
 		expect(tracker.snapshot('a.md')?.counts?.words).toBe(10);
+	});
+
+	it('keeps the include choice the note was counted with', async () => {
+		const {
+			notes,
+			store,
+			tracker
+		} = buildHarness();
+		notes.set('a.md', { ...buildNoteInfo('a.md', 10), settings: buildSettings({ includeCodeBlocks: true }) });
+		store.replaceTimer(sessionOn('a.md'));
+
+		tracker.begin();
+		await flush();
+
+		expect(tracker.snapshot('a.md')?.include.includeCodeBlocks).toBe(true);
 	});
 
 	it('follows changes to the note', async () => {
