@@ -41,7 +41,7 @@ Hyphenated words and contractions count as one word. Chinese, Japanese, Thai and
 
 ### Characters and pages
 
-The status bar and sidebar panel can show characters and an estimated page count after the word count, for example `142 words · 812 characters · 1 page`. Both are off by default and each has its own setting, which covers both places. A `wordcount` block still shows words only.
+The status bar and sidebar panel can show characters and an estimated page count after the word count, for example `142 words · 812 characters · 1 page`. Both are off by default and each has its own setting, which covers both places. A `wordcount` block shows them when you [list them](#choose-what-a-block-shows).
 
 **What counts as a character.** Frontmatter, comments, link URLs, link reference definitions, `wordcount` blocks and whatever the counting settings exclude (code blocks, footnotes, embeds) are never counted. Markdown syntax and HTML tags are left out unless **Include formatting in character count** is on. Spaces are left out unless **Include spaces in character count** is on, and then any run of whitespace counts as one space, with leading and trailing whitespace dropped. Text inside code is counted as written. An emoji is one character.
 
@@ -85,9 +85,61 @@ heading: Chapter 3
 
 The block never counts itself.
 
+#### Choose what a block shows
+
+A block shows the word count unless you give it a `display` list. Each figure gets its own line, in the order you list them, whatever the character and page settings say.
+
+````markdown
+```wordcount
+heading: Chapter 3
+display:
+  - word-count
+  - char-count
+  - page-count
+  - session-time
+```
+````
+
+| Option | Shows |
+|--------|-------|
+| `word-count` | Words, with the region counted |
+| `char-count` | Characters without spaces |
+| `char-count-with-spaces` | Characters with spaces |
+| `page-count` | Estimated pages |
+| `session-time` | How long the writing session has run |
+| `session-words` | Words written in the session |
+| `session-wpm` | Words per minute |
+| `session-characters` | Characters written in the session, counted as your character settings say |
+
+Write each option on its own line starting with `-`. Unknown options are ignored.
+
+Session figures follow the session running in the sidebar panel, whichever note it was started on. If that is another note, the block links to it. The link switches to the note's tab, or opens one. With no session running, the block says so.
+
+#### Settings for one note
+
+A block can set how its note is counted and shown, with one line per setting:
+
+````markdown
+```wordcount
+include-code-blocks: true
+page-unit: characters
+characters-per-page: 1800
+```
+````
+
+| Line | Values |
+|------|--------|
+| `include-code-blocks`, `include-footnotes`, `include-embeds` | `true` or `false` |
+| `include-spaces-in-character-count`, `include-formatting-in-character-count` | `true` or `false` |
+| `show-status-bar`, `show-characters`, `show-pages` | `true` or `false` |
+| `page-unit` | `words` or `characters` |
+| `words-per-page`, `characters-per-page` | A whole number, at least 1 |
+
+These apply to the note everywhere it is counted: the status bar, the sidebar panel, sessions and blocks. When several blocks in a note set the same thing, the first one wins there, while each block still uses its own lines for its own figures. That includes its session figures. A block's settings never change the ones saved in the plugin's settings.
+
 ### Status bar
 
-On desktop, the status bar shows the active note's count, with characters and pages if they are switched on. It can be turned off in the settings.
+On desktop, the status bar shows the active note's count, with characters and pages if they are switched on. It can be turned off in the settings, or for one note with a `show-status-bar` line.
 
 ## Settings
 

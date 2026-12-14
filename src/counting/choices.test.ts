@@ -33,6 +33,7 @@ const TEXT = [
  */
 function note(text: string, headingOverride: string | null = null): NoteText {
 	return {
+		blockSettings: {},
 		headingOverride,
 		path: 'Draft.md',
 		text,

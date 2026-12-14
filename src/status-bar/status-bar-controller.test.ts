@@ -1,3 +1,4 @@
+/** @file Tests how the status bar item follows the active note. */
 import {
 	describe,
 	expect,
@@ -6,10 +7,20 @@ import {
 import { createStatusBarController } from './status-bar-controller';
 import { createStore } from '../settings/store';
 import { buildNoteInfo, fakePersistence } from '../test/fakes';
-import type { NoteInfo, StatusBarDisplay } from '../types';
+import type {
+	BlockSettings,
+	NoteInfo,
+	StatusBarDisplay
+} from '../types';
 
 const NOTE: NoteInfo = buildNoteInfo('a.md', 7);
 
+/**
+ * Creates a controller over a note and settings the test drives.
+ *
+ * @param initial - The saved data.
+ * @returns The controller and its controls.
+ */
 async function buildHarness(initial: unknown = undefined) {
 	const { persistence } = fakePersistence(initial);
 	const store = createStore(persistence, () => 0);
@@ -21,11 +32,15 @@ async function buildHarness(initial: unknown = undefined) {
 		shown.push(text);
 	} };
 	let note: NoteInfo | null = NOTE;
+	let blockSettings: BlockSettings = {};
 	let changed: () => void = () => undefined;
 	let watching = 0;
 	const controller = createStatusBarController({
 		display,
-		readNote: () => Promise.resolve(note),
+		// Like the real read, this gives the saved settings with the note's block settings over them.
+		readNote: () => Promise.resolve(note === null
+			? null
+			: { ...note, settings: { ...store.settings, ...blockSettings } }),
 		store,
 		// Like the real watcher, this also tells the controller when a setting changes.
 		watchNotes: (handler) => {
@@ -41,6 +56,9 @@ async function buildHarness(initial: unknown = undefined) {
 	return {
 		change: () => changed(),
 		controller,
+		setBlockSettings: (next: BlockSettings) => {
+			blockSettings = next;
+		},
 		setNote: (next: NoteInfo | null) => {
 			note = next;
 		},
@@ -50,6 +68,11 @@ async function buildHarness(initial: unknown = undefined) {
 	};
 }
 
+/**
+ * Lets pending reads finish.
+ *
+ * @returns Once the queue has drained.
+ */
 async function settle(): Promise<void> {
 	await new Promise((resolve) => window.setTimeout(resolve, 0));
 }
@@ -84,6 +107,26 @@ describe('createStatusBarController', () => {
 			null,
 			'7 words'
 		]);
+	});
+
+	it('follows the active note\'s values in effect, over a saved setting that is off', async () => {
+		const harness = await buildHarness({ showStatusBar: false });
+		harness.setBlockSettings({ showPages: true, showStatusBar: true });
+
+		harness.controller.start();
+		await settle();
+
+		expect(harness.shown[harness.shown.length - 1]).toBe('7 words · 1 page');
+	});
+
+	it('hides for a note whose values in effect turn it off', async () => {
+		const harness = await buildHarness();
+		harness.setBlockSettings({ showStatusBar: false });
+
+		harness.controller.start();
+		await settle();
+
+		expect(harness.shown).not.toContain('7 words');
 	});
 
 	it('ignores a read that finishes after stopping', async () => {

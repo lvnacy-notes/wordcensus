@@ -52,6 +52,7 @@ function buildNote(overrides: Partial<NoteCount> = {}, path = 'a.md'): NoteInfo 
 	return {
 		count: buildCount(overrides),
 		path,
+		settings: DISPLAY,
 		title: path.replace('.md', '')
 	};
 }
@@ -67,9 +68,8 @@ function buildInput(mode: TimerMode, overrides: Partial<PanelInput> = {}): Panel
 	return {
 		active: buildNote(),
 		bound: null,
-		display: DISPLAY,
 		now: T0,
-		options: DEFAULT_COUNT_OPTIONS,
+		settings: DISPLAY,
 		timer: { ...createTimer(), mode },
 		...overrides
 	};
@@ -77,6 +77,14 @@ function buildInput(mode: TimerMode, overrides: Partial<PanelInput> = {}): Panel
 
 describe('buildPanelModel', () => {
 	describe('summary', () => {
+		it('shows the figures the active note\'s values in effect switch on', () => {
+			const active = { ...buildNote(), settings: buildSettings({ showPages: true }) };
+
+			const model = buildPanelModel(buildInput('stopwatch', { active }));
+
+			expect(model.summary.headline).toBe('120 words · 1 page');
+		});
+
 		it('summarizes the active note', () => {
 			const active = buildNote({
 				mode: 'sentinel',
@@ -192,11 +200,12 @@ describe('buildPanelModel', () => {
 				{ baselines: buildBaselines(1000, { '110': 1500 }), path: 'novel.md' }
 			);
 
+			const note = { ...buildNote({ words: 1600 }, 'novel.md'), settings: buildSettings({ includeCodeBlocks: true }) };
+
 			const model = buildPanelModel(buildInput('session', {
-				active: buildNote({ words: 1600 }, 'novel.md'),
-				bound: buildNote({ words: 1600 }, 'novel.md'),
+				active: note,
+				bound: note,
 				now: T0 + 2 * MINUTE,
-				options: { ...DEFAULT_COUNT_OPTIONS, includeCodeBlocks: true },
 				timer
 			}));
 

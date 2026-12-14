@@ -10,6 +10,7 @@ import {
 	extractRegion
 } from './region';
 import type {
+	CountOptions,
 	NoteCount,
 	NoteFigures,
 	NoteInfo,
@@ -123,13 +124,15 @@ export function countsOf(count: NoteCount): TextCounts | null {
 }
 
 /**
- * Counts a note's region, as the order of precedence gives it.
+ * Counts a note's region, as the order of precedence gives it, with the values
+ * in effect for the note.
  *
- * @param note - The note's text and heading override.
- * @param settings - The current settings.
- * @returns The note with its count.
+ * @param note - The note's text, heading override and block settings.
+ * @param saved - The saved settings.
+ * @returns The note with its count and the values in effect.
  */
-export function describeNote(note: NoteText, settings: WordCensusSettings): NoteInfo {
+export function describeNote(note: NoteText, saved: WordCensusSettings): NoteInfo {
+	const settings = { ...saved, ...note.blockSettings };
 	return {
 		count: countNote(
 			note.text,
@@ -137,6 +140,7 @@ export function describeNote(note: NoteText, settings: WordCensusSettings): Note
 			note.headingOverride
 		),
 		path: note.path,
+		settings,
 		title: note.title
 	};
 }
@@ -169,12 +173,18 @@ function figures(text: string | null, settings: WordCensusSettings): NoteFigures
  * Gets a count's figures as they are stored for a session.
  *
  * @param count - The note's count.
- * @returns The figures, with the region they came from.
+ * @param options - The counting options it was made with.
+ * @returns The figures, with the region and the include choice they came from.
  */
-export function snapshotOf(count: NoteCount): RegionSnapshot {
+export function snapshotOf(count: NoteCount, options: CountOptions): RegionSnapshot {
 	return {
 		counts: countsOf(count),
 		heading: count.mode === 'heading' ? count.heading : null,
+		include: {
+			includeCodeBlocks: options.includeCodeBlocks,
+			includeEmbeds: options.includeEmbeds,
+			includeFootnotes: options.includeFootnotes
+		},
 		markers: count.markers,
 		mode: count.mode
 	};

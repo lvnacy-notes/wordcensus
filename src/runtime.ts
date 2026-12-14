@@ -135,11 +135,23 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 
 	// One watcher serves the panel, the status bar, every block, and the session.
 	const watcher = createNoteWatcher(buildWatcherSources(plugin.app, store));
+	/**
+	 * Counts a note.
+	 *
+	 * @param path - The note's path; omit for the active note.
+	 * @returns The note, or `null` when there is none.
+	 */
 	const read: ReadNote = (path) => readNote(
 		plugin.app,
 		store,
 		path
 	);
+	/**
+	 * Counts a note every way, as a session needs at its start.
+	 *
+	 * @param path - The note's path.
+	 * @returns The figures, or `null` when there is no such note.
+	 */
 	const baselines: ReadBaselines = (path) => readBaselines(
 		plugin.app,
 		store,
@@ -171,7 +183,8 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 	plugin.registerMarkdownCodeBlockProcessor(BLOCK_LANGUAGE, buildProcessor(
 		plugin.app,
 		store,
-		watcher
+		watcher,
+		driver
 	));
 	plugin.addCommand(buildOpenPanelCommand(plugin.app));
 	const statusBar = startStatusBar(

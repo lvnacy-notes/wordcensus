@@ -19,15 +19,14 @@ export function createStatusBarController(deps: StatusBarControllerDeps): Status
 	 */
 	const refresh = async (): Promise<void> => {
 		const token = generation;
-		if (!deps.store.settings.showStatusBar) {
-			deps.display.hide();
-			return;
-		}
 		const note = await deps.readNote();
 		if (token !== generation) {
 			return;
 		}
-		const content = buildStatusContent(note?.count ?? null, deps.store.settings);
+		// A block can turn the item on or off for its note, so the note is read first.
+		const content = note?.settings.showStatusBar === true
+			? buildStatusContent(note.count, note.settings)
+			: null;
 		if (content === null) {
 			deps.display.hide();
 			return;

@@ -113,7 +113,7 @@ export function buildPanelModel(input: PanelInput): PanelModel {
 	const base = {
 		mode: timer.mode,
 		running: isRunning(run),
-		summary: buildSummary(input.active?.count ?? null, input.display)
+		summary: buildSummary(input.active?.count ?? null, input.active?.settings ?? input.settings)
 	};
 
 	switch (timer.mode) {
@@ -147,7 +147,7 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 		active,
 		bound,
 		now,
-		options,
+		settings,
 		timer
 	} = input;
 	const { result } = timer.session;
@@ -162,7 +162,7 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 		timer,
 		now,
 		bound?.count.words ?? null,
-		options
+		bound?.settings ?? settings
 	);
 	const rows: DataRow[] = [
 		{ label: 'Elapsed', value: formatDuration(stats.elapsedMs) },

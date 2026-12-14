@@ -1,4 +1,6 @@
 /** @file Exported constants, types and interfaces of counting and regions. */
+import type { BlockSettings } from './block';
+import type { WordCensusSettings } from './settings';
 
 /******************************************************************************
  * Declared Variables
@@ -114,11 +116,15 @@ export interface NoteCount extends NoteFigures {
 export interface NoteInfo {
 	count: NoteCount;
 	path: string;
+	/** The values in effect for the note: the saved settings, with those its blocks set. */
+	settings: WordCensusSettings;
 	title: string;
 }
 
 /** A note's text, with what is needed to count it. */
 export interface NoteText {
+	/** The settings the note's `wordcount` blocks set. */
+	blockSettings: BlockSettings;
 	/** The note's own `word-count-heading` property, or null. */
 	headingOverride: string | null;
 	path: string;
@@ -150,6 +156,8 @@ export interface RegionSnapshot {
 	counts: TextCounts | null;
 	/** The heading counted under, or null outside heading mode. */
 	heading: string | null;
+	/** The choice of what to include that `counts` was made with. */
+	include: CountOptions;
 	markers: RegionMarkers;
 	mode: RegionMode;
 }

@@ -1,5 +1,5 @@
 /**
- * Runs the timer in real time. It ticks once a second while any run is
+ * @file Runs the timer in real time. It ticks once a second while any run is
  * running and not at all otherwise, re-checks when the app returns to the
  * foreground, notifies the user when a countdown finishes, and saves after
  * every user action and whenever the app goes to the background. Scheduling,
@@ -90,7 +90,11 @@ export function createTimerDriver(store: Store, environment: DriverEnvironment):
 		}
 	};
 
-	/** Adopts a changed timer: updates ticking, saves, and notifies. Ignores an unchanged timer. */
+	/**
+	 * Adopts a changed timer: updates ticking, saves, and notifies. Ignores an unchanged timer.
+	 *
+	 * @param next - The new timer.
+	 */
 	const commit = (next: TimerState): void => {
 		if (next === store.timer) {
 			return;
@@ -121,36 +125,51 @@ export function createTimerDriver(store: Store, environment: DriverEnvironment):
 			syncTicking();
 			check();
 		},
+		
 		/** Stops ticking and drops all listeners. */
 		end(): void {
 			cancelTicking?.();
 			cancelTicking = null;
 			listeners.clear();
 		},
-		/** Ends the session if its note is `path` or inside it, notifying the user. */
+
+		/**
+		 * Ends the session if its note is `path` or inside it, notifying the user.
+		 *
+		 * @param path - The deleted note or folder.
+		 */
 		endSession(path: string): void {
 			const before = store.timer;
 			const { binding } = before.session;
 			if (binding === null) {
 				return;
 			}
+			const snapshot = environment.snapshot(binding.path);
 			const after = endSession(
 				before,
 				path,
 				environment.now(),
-				environment.snapshot(binding.path)?.counts?.words ?? null,
-				store.settings
+				snapshot?.counts?.words ?? null,
+				// The baseline must match the choices the last count was made with.
+				snapshot?.include ?? store.settings
 			);
 			if (after !== before) {
 				environment.notify(SESSION_ENDED_MESSAGE);
 			}
 			commit(after);
 		},
+
 		/** Pauses the selected mode. */
 		pause(): void {
 			commit(pauseTimer(store.timer, environment.now()));
 		},
-		/** Follows the session's note from `oldPath` to `newPath`. */
+
+		/**
+		 * Follows the session's note from `oldPath` to `newPath`.
+		 *
+		 * @param oldPath - The path before the move.
+		 * @param newPath - The path after the move.
+		 */
 		rebind(oldPath: string, newPath: string): void {
 			commit(rebindSession(
 				store.timer,
@@ -158,19 +177,35 @@ export function createTimerDriver(store: Store, environment: DriverEnvironment):
 				newPath
 			));
 		},
+
 		/** Resets the selected mode. */
 		reset(): void {
 			commit(resetTimer(store.timer));
 		},
-		/** Selects a mode without stopping or resetting anything. */
+
+		/**
+		 * Selects a mode without stopping or resetting anything.
+		 *
+		 * @param mode - The mode to select.
+		 */
 		selectMode(mode: TimerMode): void {
 			commit({ ...store.timer, mode });
 		},
-		/** Sets the countdown's duration, in milliseconds. */
+
+		/**
+		 * Sets the countdown's duration.
+		 *
+		 * @param durationMs - The duration in milliseconds.
+		 */
 		setCountdownDuration(durationMs: number): void {
 			commit(setCountdownDuration(store.timer, durationMs));
 		},
-		/** Starts or resumes the selected mode, starting a new session on `request`'s note. */
+
+		/**
+		 * Starts or resumes the selected mode.
+		 *
+		 * @param request - The note a new session starts on.
+		 */
 		start(request?: SessionStart): void {
 			commit(startTimer(
 				store.timer,
@@ -178,7 +213,13 @@ export function createTimerDriver(store: Store, environment: DriverEnvironment):
 				request
 			));
 		},
-		/** Calls `listener` after each change; returns a function that unsubscribes it. */
+
+		/**
+		 * Calls `listener` after each change.
+		 *
+		 * @param listener - The function to call.
+		 * @returns A function that unsubscribes it.
+		 */
 		subscribe(listener: () => void): () => void {
 			listeners.add(listener);
 			return () => {

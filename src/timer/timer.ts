@@ -1,5 +1,5 @@
 /**
- * Pure timer state machine; imports nothing from Obsidian and has no clock of
+ * @file Pure timer state machine; imports nothing from Obsidian and has no clock of
  * its own. Every function that needs the time takes `now`, in milliseconds as
  * from `Date.now()`.
  *
@@ -14,7 +14,6 @@
  * that can be no-ops (`startTimer`, `pauseTimer`, `tickTimer`,
  * `setCountdownDuration`) return the very same object when nothing changes.
  */
-
 import { choiceKey } from '../counting/choices';
 import { isRecord } from '../guards';
 import { isWithin } from '../paths';
@@ -47,6 +46,18 @@ import {
  */
 function begin<T extends Run>(run: T, now: number): T {
 	return run.startedAt === null ? { ...run, startedAt: now } : run;
+}
+
+/**
+ * Gets the character baseline of a session for one choice of what to include.
+ * A session saved by 1.0.x has none.
+ *
+ * @param binding - The session's binding, or `null` when it has none.
+ * @param options - The counting options in effect.
+ * @returns The figures of the region at the start counted with `options`, or `null`.
+ */
+export function characterBaseline(binding: SessionBinding | null, options: CountOptions): CharacterCounts | null {
+	return binding?.baselines?.[choiceKey(options)] ?? null;
 }
 
 /**
@@ -151,6 +162,12 @@ export function formatDuration(ms: number, rounding: 'floor' | 'ceil' = 'floor')
 	const hours = Math.floor(totalSeconds / 3600);
 	const minutes = Math.floor((totalSeconds % 3600) / 60);
 	const seconds = totalSeconds % 60;
+	/**
+	 * Pads a number to two digits.
+	 *
+	 * @param value - The number.
+	 * @returns The padded text.
+	 */
 	const pad = (value: number): string => String(value).padStart(2, '0');
 	return hours > 0
 		? `${ hours }:${ pad(minutes) }:${ pad(seconds) }`

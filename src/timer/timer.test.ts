@@ -1,9 +1,11 @@
+/** @file Tests the pure timer state machine. */
 import {
 	describe,
 	expect,
 	it
 } from 'vitest';
 import {
+	characterBaseline,
 	createTimer,
 	elapsedMs,
 	endSession,
@@ -21,6 +23,7 @@ import {
 	startTimer,
 	tickTimer
 } from './timer';
+import { buildBaselines } from '../test/fakes';
 import {
 	DEFAULT_COUNT_OPTIONS,
 	DEFAULT_COUNTDOWN_MS,
@@ -38,12 +41,22 @@ const MINUTE = 60 * SECOND;
 const T0 = 1_000_000;
 const NOTE: SessionBinding = { path: 'Draft.md', baselineWords: 100 };
 
-/** A fresh timer with the given mode selected. */
+/**
+ * A fresh timer with the given mode selected.
+ *
+ * @param mode - The mode.
+ * @returns The timer.
+ */
 function selecting(mode: TimerMode): TimerState {
 	return { ...createTimer(), mode };
 }
 
-/** A countdown of the given length, selected and started at T0. */
+/**
+ * A countdown that started at `T0`.
+ *
+ * @param durationMs - The countdown's length in milliseconds.
+ * @returns The timer.
+ */
 function runningCountdown(durationMs: number): TimerState {
 	const base = setCountdownDuration(selecting('countdown'), durationMs);
 	return startTimer(base, T0);
@@ -536,7 +549,12 @@ describe('sessionStats', () => {
 	});
 });
 
-/** A session bound to `path` and started at T0, with 100 words at the start. */
+/**
+ * A session that started at `T0` on a note.
+ *
+ * @param path - The note's path.
+ * @returns The timer.
+ */
 function sessionBoundTo(path: string): TimerState {
 	return startTimer(
 		selecting('session'),
@@ -544,6 +562,25 @@ function sessionBoundTo(path: string): TimerState {
 		{ path, baselineWords: 100 }
 	);
 }
+
+describe('characterBaseline', () => {
+	it('gives the figures taken with the include choices in effect', () => {
+		const binding = { baselines: buildBaselines(10, { '110': 20 }), path: 'a.md' };
+
+		const result = characterBaseline(binding, {
+			includeCodeBlocks: true,
+			includeEmbeds: false,
+			includeFootnotes: true
+		});
+
+		expect(result?.characters).toBe(100);
+	});
+
+	it('has none for a session saved by 1.0.x, or with no note', () => {
+		expect(characterBaseline({ baselineWords: 10, path: 'a.md' }, DEFAULT_COUNT_OPTIONS)).toBeNull();
+		expect(characterBaseline(null, DEFAULT_COUNT_OPTIONS)).toBeNull();
+	});
+});
 
 describe('endSession', () => {
 	it('pauses and unbinds the session and keeps its figures', () => {

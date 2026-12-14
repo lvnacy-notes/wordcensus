@@ -1,3 +1,4 @@
+/** @file Tests counting one note's region, and the precedence that picks it. */
 import {
 	describe,
 	expect,
@@ -7,7 +8,8 @@ import {
 	countHeading,
 	countNote,
 	countsOf,
-	describeNote
+	describeNote,
+	snapshotOf
 } from './note-count';
 import { buildSettings } from '../test/fakes';
 
@@ -206,6 +208,7 @@ describe('countHeading', () => {
 describe('describeNote and the order of precedence', () => {
 	it('counts under the note\'s heading override', () => {
 		const note = {
+			blockSettings: {},
 			headingOverride: 'Draft',
 			path: 'a.md',
 			text: 'one two\n\n## Draft\nthree',
@@ -215,5 +218,37 @@ describe('describeNote and the order of precedence', () => {
 		const result = describeNote(note, buildSettings());
 
 		expect(result.count).toMatchObject({ heading: 'Draft', words: 1 });
+	});
+});
+
+describe('describeNote and block settings', () => {
+	it('counts and reports the values in effect: the note\'s block settings over the saved ones', () => {
+		const note = {
+			blockSettings: { includeCodeBlocks: true },
+			headingOverride: null,
+			path: 'a.md',
+			text: 'one\n```\ntwo\n```',
+			title: 'a'
+		};
+
+		const result = describeNote(note, buildSettings({ showPages: true }));
+
+		expect(result.count.words).toBe(2);
+		expect(result.settings).toMatchObject({ includeCodeBlocks: true, showPages: true });
+	});
+});
+
+describe('snapshotOf', () => {
+	it('keeps the include choice the figures were made with, and nothing else from the settings', () => {
+		const count = countNote('one two', buildSettings());
+
+		const result = snapshotOf(count, buildSettings({ includeEmbeds: true }));
+
+		expect(result.include).toEqual({
+			includeCodeBlocks: false,
+			includeEmbeds: true,
+			includeFootnotes: true
+		});
+		expect(result.counts?.words).toBe(2);
 	});
 });
