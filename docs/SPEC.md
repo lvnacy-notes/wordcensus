@@ -128,7 +128,7 @@ A `wordcount` block can set settings for its note (5.3). For each setting, the v
 
 Blocks are found in the note's text outside other fences and frontmatter (`findBlockSettings` and `findBlockHeading`, `block/block-model.ts`). A block setting is read for: the three include choices, the two character-count choices, the page unit and page sizes, `show-status-bar`, `show-characters`, `show-pages`, `reveal-whitespace` and `whitespace-reveal-scope`. The timer settings belong to the vault and cannot be set by a block.
 
-`revealWhitespace` and `whitespaceRevealScope` are saved and can be set by a block, and have no effect and no settings row yet.
+`revealWhitespace` and `whitespaceRevealScope` are saved and can be set by a block. Each editor draws by the values in effect for its note (5.7).
 
 ## 4. What counts as a word
 
@@ -267,6 +267,7 @@ An item showing the headline (3.7), such as `142 words · 812 characters (region
 ### 5.5 Commands
 
 - "Open word count panel": reveals the sidebar view.
+- "Toggle whitespace reveal": flips `revealWhitespace` through `store.updateSettings`. A note whose block sets `reveal-whitespace` shows no change.
 
 ### 5.6 Settings
 
@@ -286,10 +287,23 @@ An item showing the headline (3.7), such as `142 words · 812 characters (region
 | Page unit | words | `words` or `characters` |
 | Words per page | 250 | Whole number, at least 1. Row shown when the unit is `words` |
 | Characters per page | 1500 | Whole number, at least 1. Row shown when the unit is `characters` |
+| Reveal whitespace | off | Display group |
+| Whitespace reveal scope | region | `region` or `note`. Row shown when `revealWhitespace` is on |
 
-**Saved data.** Settings are top-level fields in `data.json`, including `revealWhitespace` (off) and `whitespaceRevealScope` (`region`), which have no row yet (3.8). A `timer` field is present only when "keep timer" is on. Everything read back is untrusted: a field of the wrong type falls back to its default, the countdown length is rounded and clamped, unknown fields are dropped, and the plugin always loads.
+**Saved data.** Settings are top-level fields in `data.json`. A `timer` field is present only when "keep timer" is on. Everything read back is untrusted: a field of the wrong type falls back to its default, the countdown length is rounded and clamped, unknown fields are dropped, and the plugin always loads.
 
 **The tab** (`SettingsTab.ts`) describes its controls with `getSettingDefinitions`. The counting settings sit unheaded at the top. Timer and Display are groups. The tab overrides `getControlValue` and `setControlValue` to read from and write to the store. Pending debounced edits are applied when the tab closes. A row that depends on another setting has a `visible` function, and the tab calls `refreshDomState()` on every change.
+
+### 5.7 Whitespace reveal
+
+One CodeMirror extension, built by `buildEditorExtension` (`obsidian/editor-extension.ts`) and registered once with `registerEditorExtension` from `runtime.ts`. It is never reconfigured. `WhitespaceHighlighter` is the plugin value, one per editor. It draws by the values in effect for the editor's note and does not read the settings itself: its dependencies are the editor's note path (from `editorInfoField`), the note's `word-count-heading` property, the saved settings and the metadata cache's `changed` event.
+
+- **What is drawn.** Each whitespace character, as `\p{White_Space}` defines it, gets a glyph: `→` for a tab, `¶` for a line break, `·` for every other. A zero-width space and a byte order mark are not whitespace and get none. Spaces and tabs are marks that carry the glyph in a `data-wordcensus-glyph` attribute, and `styles.css` draws it with `::before`. A line break is a zero-width widget (`LineBreakWidget`) with the same attribute.
+- **Neighbouring marks.** CodeMirror joins neighbouring marks that are equal, so a run of spaces would show one glyph. A run takes two marks in turn, counted from the start of the run, so an edit elsewhere leaves a run's marks as they are.
+- **Ranges.** `revealRanges` (`whitespace/whitespace-model.ts`) works out the ranges to draw in from the note text, the saved settings and the heading property: none when reveal is off or the region is missing, one range for the whole note, or the region's ranges. It takes the settings in effect from `findBlockSettings`, and the heading from `findBlockHeading` before the property, as the counters do. It is worked out again only when the document, the note path, the property or the settings object changes.
+- **Visible part only.** The plugin value searches the editor's visible ranges, each taken to the line break past its end, and nothing else.
+- **Redraw.** `runtime.ts` calls `workspace.updateOptions()` on every settings change, which makes open editors update. A change to a note's heading property redraws that note's editors. The redraw after a settings change, including in a table cell, is confirmed in Obsidian.
+- **Table cells.** In Live Preview the editor of a table cell holds only the cell's text. It finds its host editor from the DOM (`EditorView.findFromDOM`), reads the note and its text from the host, and takes the table's place in the note from the host's `posAtDOM`. The whole cell is drawn if the table's start is inside the region, and no `¶` is drawn. A cell editor is built before it is placed, so it looks for its host once more in a zero-delay timer, which `destroy` clears. In source mode a table is ordinary text.
 
 ## 6. Code structure
 
@@ -316,6 +330,7 @@ src/
     block-view.ts        renders a block's lines as DOM and reports link clicks
   commands/
     open-panel.ts        the "Open word count panel" command
+    toggle-whitespace.ts the "Toggle whitespace reveal" command
   counting/
     characters.ts        pure: region text -> the four character figures
     choices.ts           pure: a note's region counted with every include choice
@@ -327,6 +342,7 @@ src/
     summary.ts           pure: note count -> headline, detail line and labelled figures
   obsidian/              the Obsidian-facing layer
     activateView.ts      reveals the sidebar view
+    editor-extension.ts  builds the CodeMirror extension from the app and the store
     note-source.ts       reads notes from the vault
     open-note.ts         activates the tab showing a note, or opens one
     processor.ts         builds the wordcount code-block callback
@@ -357,6 +373,7 @@ src/
     status-bar.ts        the status bar item
     timer.ts             the timer and sessions
     watcher.ts           the note watcher
+    whitespace.ts        whitespace reveal
   timer/
     last-counts.ts       pure: remembers the session note's last count
     session-tracker.ts   keeps the session note's latest counts while a session is active
@@ -364,6 +381,10 @@ src/
     timer-driver.ts      ticks the timer in real time (injected scheduler, clock, foreground and background hooks, notices)
   watcher/
     note-watcher.ts      pure: one shared watcher over injected sources
+  whitespace/
+    LineBreakWidget.ts   the widget drawn at a line break
+    WhitespaceHighlighter.ts  CodeMirror plugin value: draws the glyphs in one editor
+    whitespace-model.ts  pure: glyphs, drawn ranges and visible stretches
   test/
     block-settings.test.ts  integration: block settings across reading, baselines, panel and block
     fakes.ts             shared builders and fakes
