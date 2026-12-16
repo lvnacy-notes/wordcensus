@@ -169,6 +169,21 @@ export class WordCensusSettingTab extends PluginSettingTab {
 							min: 1,
 							step: 1
 						}
+					},
+					{
+						name: 'Reveal whitespace',
+						desc: 'Draw a mark for each space, tab and line break in the editor.',
+						control: { type: 'toggle', key: 'revealWhitespace' }
+					},
+					{
+						name: 'Whitespace reveal scope',
+						desc: 'Where the marks are drawn.',
+						visible: () => this.store.settings.revealWhitespace,
+						control: {
+							type: 'dropdown',
+							key: 'whitespaceRevealScope',
+							options: { note: 'Whole note', region: 'Counted region' }
+						}
 					}
 				]
 			}

@@ -108,6 +108,24 @@
 	min-height: 44px;
 }
 
+.wordcensus-line-break,
+.wordcensus-whitespace {
+	position: relative;
+}
+
+.wordcensus-line-break::before {
+	left: 0;
+}
+
+.wordcensus-line-break::before,
+.wordcensus-whitespace::before {
+	content: attr(data-wordcensus-glyph);
+	position: absolute;
+	color: var(--text-muted);
+	pointer-events: none;
+	text-indent: 0;
+}
+
 .wordcensus-mode {
 	flex: 1;
 	min-height: 44px;
@@ -162,4 +180,14 @@
 .wordcensus-summary-detail {
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
+}
+
+.wordcensus-whitespace::before {
+	left: 0;
+	right: 0;
+	text-align: center;
+}
+
+.wordcensus-whitespace-tab::before {
+	text-align: left;
 }

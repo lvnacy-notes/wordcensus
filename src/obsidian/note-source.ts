@@ -29,18 +29,6 @@ const HEADING_PROPERTY = 'word-count-heading';
 ******************************************************************************/
 
 /**
- * Reads a note's own heading from its `word-count-heading` property.
- *
- * @param app - The Obsidian application instance.
- * @param file - The note file.
- * @returns The heading, or `null` when the property is missing or not a string.
- */
-function readHeadingOverride(app: App, file: TFile): string | null {
-	const value: unknown = app.metadataCache.getFileCache(file)?.frontmatter?.[HEADING_PROPERTY];
-	return typeof value === 'string' ? value : null;
-}
-
-/**
  * Counts the region of the note at `path`, or of the active note when `path`
  * is omitted.
  *
@@ -81,6 +69,18 @@ export async function readBaselines(
 }
 
 /**
+ * Reads a note's own heading from its `word-count-heading` property.
+ *
+ * @param app - The Obsidian application instance.
+ * @param file - The note file.
+ * @returns The heading, or `null` when the property is missing or not a string.
+ */
+export function readHeadingProperty(app: App, file: TFile): string | null {
+	const value: unknown = app.metadataCache.getFileCache(file)?.frontmatter?.[HEADING_PROPERTY];
+	return typeof value === 'string' ? value : null;
+}
+
+/**
  * Reads the text of the note at `path`, or of the active note when `path` is
  * omitted, along with the heading it should be counted under (a `wordcount`
  * block's heading, else the note's own heading property) and the settings its
@@ -100,7 +100,7 @@ export async function readNoteText(app: App, path?: string): Promise<NoteText | 
 	const text = await readText(app, file);
 	return {
 		blockSettings: findBlockSettings(text),
-		headingOverride: findBlockHeading(text) ?? readHeadingOverride(app, file),
+		headingOverride: findBlockHeading(text) ?? readHeadingProperty(app, file),
 		path: file.path,
 		text,
 		title: file.basename

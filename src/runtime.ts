@@ -6,6 +6,8 @@ import {
 	type Plugin
 } from 'obsidian';
 import { buildInvokeCommand as buildOpenPanelCommand } from './commands/open-panel';
+import { buildInvokeCommand as buildToggleWhitespaceCommand } from './commands/toggle-whitespace';
+import { buildEditorExtension } from './obsidian/editor-extension';
 import { readBaselines, readNote } from './obsidian/note-source';
 import { buildProcessor } from './obsidian/processor';
 import { WordCensusSettingTab } from './obsidian/SettingsTab';
@@ -123,8 +125,8 @@ function buildDriverEnvironment(plugin: Plugin, tracker: SessionTracker): Driver
 
 /**
  * Starts the plugin: loads saved data, starts the timer, and registers the
- * panel view, `wordcount` block processor, command, status bar item, and
- * settings tab.
+ * panel view, `wordcount` block processor, editor extension, commands, status
+ * bar item, and settings tab.
  *
  * @param plugin - The plugin to register features with.
  * @returns The running plugin, which `stop` shuts down and saves.
@@ -186,7 +188,11 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 		watcher,
 		driver
 	));
+	plugin.registerEditorExtension(buildEditorExtension(plugin.app, store));
+	// Redraws open editors by the new settings.
+	plugin.register(store.subscribe(() => plugin.app.workspace.updateOptions()));
 	plugin.addCommand(buildOpenPanelCommand(plugin.app));
+	plugin.addCommand(buildToggleWhitespaceCommand(store));
 	const statusBar = startStatusBar(
 		plugin,
 		store,

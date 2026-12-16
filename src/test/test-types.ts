@@ -1,9 +1,11 @@
 /** @file Exported constants, types, and interfaces used only by tests. */
+import type { EditorView } from '@codemirror/view';
 import { buildBaselines } from './fakes';
 import type {
 	DriverEnvironment,
 	Persistence,
-	RegionSnapshot
+	RegionSnapshot,
+	WordCensusSettings
 } from '../types';
 
 /** Saved baselines that cannot be restored, each named for what is wrong with it. */
@@ -44,4 +46,19 @@ export interface FakeEnvironment extends DriverEnvironment {
 export interface FakePersistence {
 	persistence: Persistence;
 	saved: unknown[];
+}
+
+/** Editors drawing whitespace with fake dependencies. */
+export interface WhitespaceHarness {
+	/** Says that the properties of the note at `path` changed. */
+	changeProperties(path: string): void;
+	/** Creates an editor holding `doc` under `parent`, the body by default. */
+	mount(doc: string, parent?: HTMLElement): EditorView;
+	/** The path every editor shows. */
+	path: string | null;
+	/** The heading property every note has. */
+	property: string | null;
+	settings: WordCensusSettings;
+	/** How many editors are watching properties. */
+	watching(): number;
 }

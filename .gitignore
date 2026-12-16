@@ -17,6 +17,7 @@ data.json
 .idea/
 .vscode/
 feature specs/
+*.zip
 
 # test build
 .obsidian/plugins/wordcensus

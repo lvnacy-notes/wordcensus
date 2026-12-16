@@ -54,6 +54,17 @@ With formatting on, a link's URL still isn't counted: `[here](url)` counts as `[
 
 Each unit keeps its own number when you switch between them.
 
+### Whitespace reveal
+
+Turn on **Reveal whitespace** to see the whitespace in the editor: `·` for every space, `→` for a tab and `¶` at the end of each line. Every kind of space is drawn as `·`, including the non-breaking and narrow non-breaking space, so a stray one is easy to find. It is off by default and works in source mode and Live Preview. It does not apply in Reading view.
+
+**Whitespace reveal scope** chooses where it is drawn:
+
+- **Counted region:** only inside the region being counted, found as in [Order of precedence](#order-of-precedence). Text inside it that is left out of the count, such as a comment, is drawn too. A note with no markers and no heading is drawn in full, and a heading that can't be found draws nothing.
+- **Whole note:** everything.
+
+The **Toggle whitespace reveal** command turns the setting on and off. A `wordcount` block can set `reveal-whitespace` and `whitespace-reveal-scope` for its own note, and then the command has no visible effect on that note, because the block's lines win over the saved setting. In a Live Preview table, the cell you are editing follows where its table sits: it is drawn when the table is inside the region, and it has no `¶`.
+
 ### Sidebar panel and timers
 
 Open it with the **Open word count panel** command. It shows the region's count and which mode matched, an analog clock, and three timers that run independently of one another:
@@ -134,6 +145,8 @@ characters-per-page: 1800
 | `show-status-bar`, `show-characters`, `show-pages` | `true` or `false` |
 | `page-unit` | `words` or `characters` |
 | `words-per-page`, `characters-per-page` | A whole number, at least 1 |
+| `reveal-whitespace` | `true` or `false` |
+| `whitespace-reveal-scope` | `region` or `note` |
 
 These apply to the note everywhere it is counted: the status bar, the sidebar panel, sessions and blocks. When several blocks in a note set the same thing, the first one wins there, while each block still uses its own lines for its own figures. That includes its session figures. A block's settings never change the ones saved in the plugin's settings.
 
@@ -159,6 +172,8 @@ On desktop, the status bar shows the active note's count, with characters and pa
 | Page unit | Measure a page in words or characters. Words by default. |
 | Words per page | Words on one page. 250 by default. Shown when the page unit is words. |
 | Characters per page | Characters on one page. 1500 by default. Shown when the page unit is characters. |
+| Reveal whitespace | Draw a mark for each space, tab and line break in the editor. Off by default. |
+| Whitespace reveal scope | Draw the marks in the counted region or in the whole note. Counted region by default. Shown when reveal is on. |
 
 ## Order of precedence
 
