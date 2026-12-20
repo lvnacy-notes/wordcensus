@@ -1,18 +1,18 @@
 /**
- * Draws the sidebar panel: region summary, mode selector, clock, mode data,
- * and controls. It renders a `PanelModel` and reports what the user does
- * through `PanelActions`; it holds no state of its own. Elements are built
- * with Obsidian's global `createEl`; everything else is standard DOM.
+ * @file Draws the sidebar panel: region summary, mode selector, clock, mode
+ * data, and controls. It renders a `PanelModel` and reports what the user
+ * does through `PanelActions`; it holds no state of its own. Elements are
+ * built with Obsidian's global `createEl`; everything else is standard DOM.
  */
-
 import { createClockFace } from './clock-face';
-import { MAX_COUNTDOWN_MINUTES, MIN_COUNTDOWN_MINUTES } from '../settings/settings';
-import { TIMER_MODES } from '../timer/timer';
-import type {
-	Panel,
-	PanelActions,
-	PanelModel,
-	TimerMode
+import {
+	MAX_COUNTDOWN_MINUTES,
+	MIN_COUNTDOWN_MINUTES,
+	TIMER_MODES,
+	type Panel,
+	type PanelActions,
+	type PanelModel,
+	type TimerMode
 } from '../types';
 
 /******************************************************************************

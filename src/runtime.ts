@@ -1,33 +1,50 @@
-/** Wires the plugin's features together. `main.ts` only starts and stops it. */
-
+/** @file Wiring that registers the plugin's features with Obsidian. */
 import {
 	Notice,
 	Platform,
 	type Plugin
 } from 'obsidian';
-import { buildInvokeCommand as buildOpenPanelCommand } from './commands/open-panel';
-import { VIEW_TYPE } from './obsidian/activateView';
-import { readNote } from './obsidian/note-source';
-import { BLOCK_LANGUAGE, buildProcessor } from './obsidian/processor';
+import {
+	buildEndCommand,
+	buildOpenPanelCommand,
+	buildStartCommand,
+	buildToggleWhitespaceCommand
+} from './commands';
+import { buildEditorExtension } from './obsidian/editor-extension';
+import { readBaselines, readNote } from './obsidian/note-source';
+import { buildProcessor } from './obsidian/processor';
+import { startSelectionTracking } from './obsidian/selection-source';
 import { WordCensusSettingTab } from './obsidian/SettingsTab';
 import { buildStatusBar } from './obsidian/status-bar';
 import { WordCensusView } from './obsidian/View';
 import { buildWatcherSources } from './obsidian/watcher-sources';
 import { createPanelController } from './panel/panel-controller';
+import { createSelectionState } from './selection/selection-state';
 import { createStore } from './settings/store';
-import { createLastCounts } from './timer/last-counts';
+import { createSessionTracker } from './timer/session-tracker';
 import { createTimerDriver } from './timer/timer-driver';
-import type {
-	DriverEnvironment,
-	NoteInfo,
-	NoteWatcher,
-	PanelController,
-	Runtime,
-	StatusBarController,
-	Store,
-	TimerDriver
-} from './types';
 import { createNoteWatcher } from './watcher/note-watcher';
+import {
+	BLOCK_LANGUAGE,
+	VIEW_TYPE,
+	type DriverEnvironment,
+	type NoteInfo,
+	type NoteWatcher,
+	type PanelController,
+	type Runtime,
+	type SessionBaselines,
+	type SelectionState,
+	type SessionTracker,
+	type StatusBarController,
+	type Store,
+	type TimerDriver
+} from './types';
+
+/** Counts the note at a path every way, as a session needs at its start. */
+type ReadBaselines = (path: string) => Promise<SessionBaselines | null>;
+
+/** Counts the note at a path, or the active note when omitted. */
+type ReadNote = (path?: string) => Promise<NoteInfo | null>;
 
 /**
  * Lists the path of the session's note for a watcher.
@@ -47,21 +64,33 @@ function boundPaths(store: Store): string[] {
  * @param driver - The timer driver.
  * @param watcher - The shared note watcher.
  * @param read - Counts the note at a path, or the active note when omitted.
+ * @param baselines - Counts the note at a path every way, for a session starting on it.
+ * @param selections - The active editor's selection.
  * @returns The panel controller.
  */
 function buildController(
 	store: Store,
 	driver: TimerDriver,
 	watcher: NoteWatcher,
-	read: (path?: string) => Promise<NoteInfo | null>
+	read: ReadNote,
+	baselines: ReadBaselines,
+	selections: SelectionState
 ): PanelController {
 	return createPanelController({
 		driver,
 		now: Date.now,
+		readBaselines: baselines,
 		readNote: read,
 		store,
-		// Watches the active note and the session's note.
-		watchNotes: (handler) => watcher.watch(handler, { active: true, paths: () => boundPaths(store) })
+		// Watches the active note, the session's note and the selection.
+		watchNotes: (handler) => {
+			const stopNotes = watcher.watch(handler, { active: true, paths: () => boundPaths(store) });
+			const stopSelection = selections.subscribe(handler);
+			return () => {
+				stopNotes();
+				stopSelection();
+			};
+		}
 	});
 }
 
@@ -69,9 +98,10 @@ function buildController(
  * Builds the timer driver's environment from Obsidian and the browser.
  *
  * @param plugin - The plugin that owns the registered events and intervals.
+ * @param tracker - Holds the session note's latest figures.
  * @returns The notice, clock, visibility, and scheduling hooks.
  */
-function buildDriverEnvironment(plugin: Plugin): DriverEnvironment {
+function buildDriverEnvironment(plugin: Plugin, tracker: SessionTracker): DriverEnvironment {
 	return {
 		notify: (message) => {
 			new Notice(message);
@@ -103,14 +133,15 @@ function buildDriverEnvironment(plugin: Plugin): DriverEnvironment {
 			const id = window.setInterval(handler, intervalMs);
 			plugin.registerInterval(id);
 			return () => window.clearInterval(id);
-		}
+		},
+		snapshot: (path) => tracker.snapshot(path)
 	};
 }
 
 /**
  * Starts the plugin: loads saved data, starts the timer, and registers the
- * panel view, `wordcount` block processor, command, status bar item, and
- * settings tab.
+ * panel view, `wordcount` block processor, editor extension, commands, status
+ * bar item, and settings tab.
  *
  * @param plugin - The plugin to register features with.
  * @returns The running plugin, which `stop` shuts down and saves.
@@ -119,43 +150,79 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 	const store = createStore({ load: () => plugin.loadData(), save: (data) => plugin.saveData(data) }, Date.now);
 	await store.load();
 
-	const driver = createTimerDriver(store, buildDriverEnvironment(plugin));
-	driver.begin();
-
-	// One watcher serves the panel, the status bar, and every block.
+	// One watcher serves the panel, the status bar, every block, and the session.
 	const watcher = createNoteWatcher(buildWatcherSources(plugin.app, store));
-	// Remembers the session note's last count.
-	const lastCounts = createLastCounts(() => store.timer.session.binding?.path ?? null);
-	const readObserved = async (path?: string): Promise<NoteInfo | null> => lastCounts.observe(await readNote(
+	// The selection of the active editor serves the panel, the status bar, and every block.
+	const selections = createSelectionState();
+	startSelectionTracking(plugin, selections);
+	/**
+	 * Counts a note.
+	 *
+	 * @param path - The note's path; omit for the active note.
+	 * @returns The note, or `null` when there is none.
+	 */
+	const read: ReadNote = (path) => readNote(
+		plugin.app,
+		store,
+		path,
+		// Only the active note has a selection.
+		path === undefined ? selections.current() : null
+	);
+	/**
+	 * Counts a note every way, as a session needs at its start.
+	 *
+	 * @param path - The note's path.
+	 * @returns The figures, or `null` when there is no such note.
+	 */
+	const baselines: ReadBaselines = (path) => readBaselines(
 		plugin.app,
 		store,
 		path
-	));
+	);
+	const tracker = createSessionTracker({
+		read,
+		store,
+		watch: (handler) => watcher.watch(handler, { paths: () => boundPaths(store) })
+	});
+	const driver = createTimerDriver(store, buildDriverEnvironment(plugin, tracker));
+	driver.begin();
+	driver.subscribe(() => tracker.sync());
 	watcher.onMove((oldPath, newPath) => {
+		tracker.move(oldPath, newPath);
 		driver.rebind(oldPath, newPath);
 	});
-	watcher.onDelete((path) => {
-		const { binding } = store.timer.session;
-		driver.endSession(path, binding === null ? null : lastCounts.recall(binding.path));
-	});
+	watcher.onDelete((path) => driver.endSession(path));
+	// Notes cannot be read until the vault is loaded.
+	plugin.app.workspace.onLayoutReady(() => tracker.begin());
 
 	plugin.registerView(VIEW_TYPE, (leaf) => new WordCensusView(leaf, buildController(
 		store,
 		driver,
 		watcher,
-		readObserved
+		read,
+		baselines,
+		selections
 	)));
 	plugin.registerMarkdownCodeBlockProcessor(BLOCK_LANGUAGE, buildProcessor(
 		plugin.app,
 		store,
-		watcher
+		watcher,
+		driver,
+		selections
 	));
+	plugin.registerEditorExtension(buildEditorExtension(plugin.app, store));
+	// Redraws open editors by the new settings.
+	plugin.register(store.subscribe(() => plugin.app.workspace.updateOptions()));
 	plugin.addCommand(buildOpenPanelCommand(plugin.app));
+	plugin.addCommand(buildToggleWhitespaceCommand(store));
+	plugin.addCommand(buildStartCommand());
+	plugin.addCommand(buildEndCommand());
 	const statusBar = startStatusBar(
 		plugin,
 		store,
 		watcher,
-		() => readObserved()
+		() => read(),
+		selections
 	);
 	plugin.addSettingTab(new WordCensusSettingTab(
 		plugin.app,
@@ -164,6 +231,7 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 	));
 
 	return {stop: () => {
+		tracker.end();
 		driver.end();
 		statusBar?.stop();
 		watcher.dispose();
@@ -178,13 +246,15 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
  * @param store - The settings and timer store.
  * @param watcher - The shared note watcher.
  * @param readActiveNote - Counts the active note.
+ * @param selections - The active editor's selection.
  * @returns The started controller, or `null` on mobile.
  */
 function startStatusBar(
 	plugin: Plugin,
 	store: Store,
 	watcher: NoteWatcher,
-	readActiveNote: () => Promise<NoteInfo | null>
+	readActiveNote: () => Promise<NoteInfo | null>,
+	selections: SelectionState
 ): StatusBarController | null {
 	if (Platform.isMobile) {
 		return null;
@@ -193,7 +263,8 @@ function startStatusBar(
 		plugin,
 		store,
 		watcher,
-		readActiveNote
+		readActiveNote,
+		selections
 	);
 	statusBar.start();
 	return statusBar;

@@ -1,27 +1,17 @@
-/**
- * Runs the sidebar panel while it is open: keeps its model current from the
- * timer and the active note, turns the user's actions into timer calls, and
- * releases every subscription when it closes. Everything it needs from
- * Obsidian arrives through `PanelControllerDeps`.
- */
-
-import { createPanel } from '../panel/panel';
-import { buildPanelModel } from '../panel/panel-model';
+/** @file Controller that keeps the open sidebar panel current and turns the user's actions into timer calls. */
+import { createPanel } from './panel';
+import { buildPanelModel } from './panel-model';
+import { isRunning, selectedRun } from '../timer/timer';
 import {
 	MINUTE_MS,
-	isRunning,
-	selectedRun
-} from '../timer/timer';
-import type {
-	NoteInfo,
-	Panel,
-	PanelController,
-	PanelControllerDeps
+	type NoteInfo,
+	type Panel,
+	type PanelController,
+	type PanelControllerDeps
 } from '../types';
 
 /**
- * Creates a controller for the sidebar panel. It starts closed; opening again
- * without closing replaces the earlier panel.
+ * Creates a controller for the sidebar panel, closed until `open` is called.
  *
  * @param deps - The timer driver, settings store, clock, note access, and note-change subscription.
  * @returns A controller with `open` and `close`.
@@ -40,18 +30,23 @@ export function createPanelController(deps: PanelControllerDeps): PanelControlle
 			active,
 			bound,
 			now: deps.now(),
+			settings: store.settings,
 			timer: store.timer
 		}));
 	};
 
-	/** Reads the active and bound notes and renders; drops the result if closed or reopened meanwhile. */
+	/**
+	 * Reads the active and bound notes and renders, dropping the result if closed or reopened meanwhile.
+	 *
+	 * @returns A promise that resolves when the panel is up to date.
+	 */
 	const refresh = async (): Promise<void> => {
 		const token = generation;
 		const nextActive = await deps.readNote();
 		const { binding } = store.timer.session;
 		let nextBound: NoteInfo | null = null;
 		if (binding !== null) {
-			nextBound = nextActive?.path === binding.path
+			nextBound = nextActive !== null && nextActive.path === binding.path
 				? nextActive
 				: await deps.readNote(binding.path);
 		}
@@ -70,16 +65,21 @@ export function createPanelController(deps: PanelControllerDeps): PanelControlle
 		});
 	};
 
-	/** Pauses a running timer; otherwise refreshes the notes and starts it against the active note. */
+	/**
+	 * Pauses a running timer, or else refreshes the notes and starts it against the active note.
+	 *
+	 * @returns A promise that resolves when the timer and panel are up to date.
+	 */
 	const toggle = async (): Promise<void> => {
 		if (isRunning(selectedRun(store.timer))) {
 			driver.pause();
 			return;
 		}
 		await refresh();
-		driver.start(active === null
+		const baselines = active === null ? null : await deps.readBaselines(active.path);
+		driver.start(active === null || baselines === null
 			? undefined
-			: { baselineWords: active.count.words, path: active.path });
+			: { baselines, path: active.path });
 		await refresh();
 	};
 
@@ -94,7 +94,11 @@ export function createPanelController(deps: PanelControllerDeps): PanelControlle
 		bound = null;
 	};
 
-	/** Builds the panel into `host`, subscribes to the timer and note changes, and renders. */
+	/**
+	 * Builds the panel into `host`, subscribes to the timer and note changes, and renders.
+	 *
+	 * @param host - The element to render into.
+	 */
 	const open = (host: HTMLElement): void => {
 		close();
 		panel = createPanel(host, {

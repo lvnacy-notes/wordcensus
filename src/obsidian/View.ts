@@ -1,6 +1,5 @@
 import { ItemView, type WorkspaceLeaf } from 'obsidian';
-import { VIEW_TYPE } from './activateView';
-import type { PanelController } from '../types';
+import { VIEW_TYPE, type PanelController } from '../types';
 
 /** The sidebar view that hosts the word count panel. */
 export class WordCensusView extends ItemView {

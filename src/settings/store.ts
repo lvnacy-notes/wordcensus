@@ -1,21 +1,20 @@
 /**
- * Holds the plugin's current settings and timer, and loads and saves them
- * through the persistence and clock it is given. Imports nothing from
+ * @file Holds the plugin's current settings and timer, and loads and saves
+ * them through the persistence and clock it is given. Imports nothing from
  * Obsidian.
  */
-
 import {
-	DEFAULT_SETTINGS,
 	buildSaveData,
 	normalizeSettings,
 	timerFromData
 } from './settings';
 import { createTimer } from '../timer/timer';
-import type {
-	Persistence,
-	Store,
-	TimerState,
-	WordCensusSettings
+import {
+	DEFAULT_SETTINGS,
+	type Persistence,
+	type Store,
+	type TimerState,
+	type WordCensusSettings
 } from '../types';
 
 /**

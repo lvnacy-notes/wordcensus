@@ -1,4 +1,4 @@
-/** Type guards shared across modules. Imports nothing from Obsidian. */
+/** @file Type guards shared across modules. Imports nothing from Obsidian. */
 
 /**
  * Tells whether a value is a non-null object that is not an array, such as

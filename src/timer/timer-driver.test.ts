@@ -1,3 +1,4 @@
+/** @file Tests how the timer is run in real time. */
 import {
 	describe,
 	expect,
@@ -7,7 +8,12 @@ import { createStore } from '../settings/store';
 import { freezeTimer, isCountdownFinished } from './timer';
 import { createTimerDriver } from './timer-driver';
 import type { Store, TimerDriver } from '../types';
-import { fakeEnvironment, fakePersistence } from '../test/fakes';
+import {
+	buildBaselines,
+	buildSnapshot,
+	fakeEnvironment,
+	fakePersistence
+} from '../test/fakes';
 import type { FakeEnvironment } from '../test/test-types';
 
 const ONE_MINUTE = 60_000;
@@ -19,6 +25,12 @@ interface Harness {
 	store: Store;
 }
 
+/**
+ * Creates a started driver over a store and a fake environment.
+ *
+ * @param initial - The saved data.
+ * @returns The driver, the environment and the store.
+ */
 async function buildHarness(initial: unknown = undefined): Promise<Harness> {
 	const { persistence, saved } = fakePersistence(initial);
 	const environment = fakeEnvironment();
@@ -156,7 +168,7 @@ describe('createTimerDriver', () => {
 	});
 
 	describe('a note being moved or deleted', () => {
-		const NOTE = { baselineWords: 100, path: 'Drafts/Draft.md' };
+		const NOTE = { baselines: buildBaselines(100), path: 'Drafts/Draft.md' };
 
 		it('follows the session\'s note when its folder is renamed, and saves', async () => {
 			const {
@@ -170,7 +182,7 @@ describe('createTimerDriver', () => {
 
 			driver.rebind('Drafts', 'Novel');
 
-			expect(store.timer.session.binding).toEqual({ baselineWords: 100, path: 'Novel/Draft.md' });
+			expect(store.timer.session.binding).toMatchObject({ baselines: buildBaselines(100), path: 'Novel/Draft.md' });
 			expect(saved.length).toBe(savesBefore + 1);
 		});
 
@@ -195,7 +207,9 @@ describe('createTimerDriver', () => {
 			driver.start(NOTE);
 			environment.time += 2 * ONE_MINUTE;
 
-			driver.endSession('Drafts/Draft.md', 160);
+			environment.notes.set('Drafts/Draft.md', buildSnapshot(160));
+
+			driver.endSession('Drafts/Draft.md');
 
 			expect(store.timer.session).toEqual({
 				accumulatedMs: 2 * ONE_MINUTE,
@@ -211,6 +225,27 @@ describe('createTimerDriver', () => {
 			expect(environment.cancelled).toBe(1);
 		});
 
+		it('measures the final figures against the baseline taken with the include choices of the last count, whatever is saved', async () => {
+			const {
+				driver,
+				environment,
+				store
+			} = await buildHarness();
+			driver.selectMode('session');
+			driver.start({ baselines: buildBaselines(100, { '11000': 600 }), path: 'Drafts/Draft.md' });
+			environment.notes.set('Drafts/Draft.md', buildSnapshot(640, { include: {
+				includeCodeBlocks: true,
+				includeComments: false,
+				includeEmbeds: false,
+				includeFootnotes: true,
+				includeInlineCode: false
+			} }));
+
+			driver.endSession('Drafts/Draft.md');
+
+			expect(store.timer.session.result?.wordsWritten).toBe(40);
+		});
+
 		it('tells subscribers when the session ends', async () => {
 			const { driver } = await buildHarness();
 			driver.selectMode('session');
@@ -220,7 +255,7 @@ describe('createTimerDriver', () => {
 				calls += 1;
 			});
 
-			driver.endSession('Drafts', null);
+			driver.endSession('Drafts');
 
 			expect(calls).toBe(1);
 		});
@@ -230,7 +265,7 @@ describe('createTimerDriver', () => {
 			driver.selectMode('session');
 			driver.start(NOTE);
 
-			driver.endSession('Other.md', 160);
+			driver.endSession('Other.md');
 
 			expect(environment.notices).toEqual([]);
 		});

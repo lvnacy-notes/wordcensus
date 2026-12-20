@@ -1,12 +1,7 @@
-/**
- * Turns the timer, the active note, and the session's bound note into
- * everything the sidebar panel shows. Pure: the same input always gives the
- * same model.
- */
-
+/** @file Pure builder of everything the sidebar panel shows, from the timer and the active and session notes. */
 import { buildSummary } from '../counting/summary';
+import { fileTitle } from '../paths';
 import {
-	MINUTE_MS,
 	elapsedMs,
 	formatDuration,
 	isCountdownFinished,
@@ -15,13 +10,15 @@ import {
 	selectedRun,
 	sessionStats
 } from '../timer/timer';
-import type {
-	ClockModel,
-	DataRow,
-	PanelInput,
-	PanelModel,
-	SessionBinding,
-	SessionResult
+import {
+	MINUTE_MS,
+	type ClockModel,
+	type DataRow,
+	type NoteInfo,
+	type PanelInput,
+	type PanelModel,
+	type SessionBinding,
+	type SessionResult
 } from '../types';
 
 /******************************************************************************
@@ -36,18 +33,8 @@ type BaseModel = Pick<PanelModel, 'mode' | 'running' | 'summary'>;
 ******************************************************************************/
 
 /**
- * Gets what to show for the session's note when its count is unavailable.
- *
- * @param binding - The session's note binding, or `null` for a session with none.
- * @returns The file name from the binding's path, or "Not bound".
- */
-function boundNoteName(binding: SessionBinding | null): string {
-	return binding === null ? 'Not bound' : fileTitle(binding.path);
-}
-
-/**
  * Builds the model for countdown mode: time remaining, a wedge for the
- * fraction left, and an editable duration while stopped.
+ * fraction left, and a duration that can be edited while stopped.
  *
  * @param base - The fields shared by every mode.
  * @param input - The panel input.
@@ -69,9 +56,18 @@ function buildCountdownModel(base: BaseModel, input: PanelInput): PanelModel {
 }
 
 /**
- * Builds the model for a session that ended because its note was deleted. The
- * clock stays at its final time, the figures are the ones saved when it ended,
- * and Start is disabled until a reset.
+ * Gets what to show for the session's note when its count is unavailable.
+ *
+ * @param binding - The session's note binding, or `null` for a session with none.
+ * @returns The file name from the binding's path, or "Not bound".
+ */
+function boundNoteName(binding: SessionBinding | null): string {
+	return binding === null ? 'Not bound' : fileTitle(binding.path);
+}
+
+/**
+ * Builds the model for a session that ended because its note was deleted, with
+ * its final time and saved figures and Start disabled until a reset.
  *
  * @param base - The fields shared by every mode.
  * @param input - The panel input.
@@ -98,7 +94,7 @@ function buildEndedSessionModel(
 			{ label: 'Elapsed', value: formatDuration(elapsed) },
 			{ label: 'Words written', value: formatWordsWritten(result.wordsWritten) },
 			{ label: 'Words per minute', value: formatRate(result.wordsPerMinute) },
-			{ label: 'Region words', value: active === null ? '—' : String(active.count.words) },
+			{ label: 'Region words', value: formatRegionWords(active) },
 			{ label: 'Note', value: `${ fileTitle(result.path) } (deleted)` }
 		],
 		startDisabled: true
@@ -108,11 +104,7 @@ function buildEndedSessionModel(
 /**
  * Builds the model for the selected timer mode.
  *
- * - Stopwatch and session hands show elapsed time.
- * - Countdown hands show time remaining, with a wedge for the fraction left.
- * - Session statistics are measured against the bound note's current count.
- *
- * @param input - The timer, the active and bound notes, and the current time.
+ * @param input - The timer, the active and bound notes, the settings in effect, and the current time.
  * @returns Everything the panel shows.
  */
 export function buildPanelModel(input: PanelInput): PanelModel {
@@ -121,7 +113,11 @@ export function buildPanelModel(input: PanelInput): PanelModel {
 	const base = {
 		mode: timer.mode,
 		running: isRunning(run),
-		summary: buildSummary(input.active?.count ?? null)
+		summary: buildSummary(
+			input.active?.count ?? null,
+			input.active?.settings ?? input.settings,
+			input.active?.selection ?? null
+		)
 	};
 
 	switch (timer.mode) {
@@ -142,9 +138,9 @@ export function buildPanelModel(input: PanelInput): PanelModel {
 }
 
 /**
- * Builds the model for session mode. An ended session uses its saved result;
- * otherwise statistics are measured against the bound note's current count,
- * where a `null` count means the note can't be measured, not zero words.
+ * Builds the model for session mode, from the saved result of an ended session
+ * or else from the bound note's current count, where `null` means the note
+ * cannot be measured.
  *
  * @param base - The fields shared by every mode.
  * @param input - The panel input.
@@ -155,6 +151,7 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 		active,
 		bound,
 		now,
+		settings,
 		timer
 	} = input;
 	const { result } = timer.session;
@@ -168,13 +165,14 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 	const stats = sessionStats(
 		timer,
 		now,
-		bound?.count.words ?? null
+		bound?.count.words ?? null,
+		bound?.settings ?? settings
 	);
 	const rows: DataRow[] = [
 		{ label: 'Elapsed', value: formatDuration(stats.elapsedMs) },
 		{ label: 'Words written', value: formatWordsWritten(stats.wordsWritten) },
 		{ label: 'Words per minute', value: formatRate(stats.wordsPerMinute) },
-		{ label: 'Region words', value: active === null ? '—' : String(active.count.words) },
+		{ label: 'Region words', value: formatRegionWords(active) },
 		{ label: 'Note', value: bound?.title ?? boundNoteName(timer.session.binding) }
 	];
 	return {
@@ -188,18 +186,6 @@ function buildSessionModel(base: BaseModel, input: PanelInput): PanelModel {
 }
 
 /**
- * Gets a note's name as Obsidian shows it: the file name without its folders
- * or `.md`.
- *
- * @param path - The note's vault path.
- * @returns The note's title.
- */
-function fileTitle(path: string): string {
-	const fileName = path.split('/').pop() ?? path;
-	return fileName.replace(/\.md$/, '');
-}
-
-/**
  * Formats a words-per-minute rate.
  *
  * @param rate - The rate, or `null` when it is unavailable.
@@ -207,6 +193,17 @@ function fileTitle(path: string): string {
  */
 function formatRate(rate: number | null): string {
 	return rate === null ? '—' : String(Math.round(rate));
+}
+
+/**
+ * Formats the active note's region word count.
+ *
+ * @param active - The active note, or `null` when there is none.
+ * @returns The count, or an em dash when there is no note or its region is missing.
+ */
+function formatRegionWords(active: NoteInfo | null): string {
+	const words = active?.count.words ?? null;
+	return words === null ? '—' : String(words);
 }
 
 /**

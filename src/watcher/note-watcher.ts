@@ -1,15 +1,13 @@
 /**
- * One shared watcher over the vault, through which the panel, the status bar,
- * and every `wordcount` block listen to Obsidian. Obsidian is listened to once
- * however many subscribers there are, and a property change wakes only the
- * subscribers that watch that note. Events arrive through `WatcherSources`;
- * the module imports nothing from Obsidian.
+ * @file One shared watcher over the vault, through which the panel, the status
+ * bar, and every `wordcount` block listen to Obsidian. Obsidian is listened to
+ * once however many subscribers there are, and a property change wakes only
+ * the subscribers that watch that note. Events arrive through `WatcherSources`
  *
  * It listens only while something is subscribed: editing, active-note,
  * property, and setting events while there is a watcher, and move and delete
  * events while there is a watcher or a move or delete handler.
  */
-
 import type {
 	Debounced,
 	NoteWatcher,

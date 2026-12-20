@@ -1,15 +1,12 @@
 /**
- * Keeps the status bar item current: it shows the active note's count while
- * the `showStatusBar` setting is on and hides otherwise. Everything it needs
- * from Obsidian arrives through `StatusBarControllerDeps`.
+ * @file Controller that keeps the status bar item showing the active note's
+ * count.
  */
-
 import { buildStatusContent } from './status-bar-model';
 import type { StatusBarController, StatusBarControllerDeps } from '../types';
 
 /**
- * Creates a status bar controller. It starts stopped; calling `start` begins
- * watching, and `stop` releases the watch and hides the item.
+ * Creates a status bar controller, stopped until `start` is called.
  *
  * @param deps - The display, settings store, note access, and note-change subscription.
  * @returns A controller with `start` and `stop`.
@@ -18,18 +15,25 @@ export function createStatusBarController(deps: StatusBarControllerDeps): Status
 	let generation = 0;
 	let release: (() => void) | null = null;
 
-	/** Shows the active note's count, or hides the item; drops the result if stopped meanwhile. */
+	/**
+	 * Shows the active note's count, or hides the item, dropping the result if stopped meanwhile.
+	 *
+	 * @returns A promise that resolves when the item is up to date.
+	 */
 	const refresh = async (): Promise<void> => {
 		const token = generation;
-		if (!deps.store.settings.showStatusBar) {
-			deps.display.hide();
-			return;
-		}
 		const note = await deps.readNote();
 		if (token !== generation) {
 			return;
 		}
-		const content = buildStatusContent(note?.count ?? null);
+		// A block can turn the item on or off for its note, so the note is read first.
+		const content = note?.settings.showStatusBar === true
+			? buildStatusContent(
+				note.count,
+				note.settings,
+				note.selection
+			)
+			: null;
 		if (content === null) {
 			deps.display.hide();
 			return;
@@ -52,7 +56,7 @@ export function createStatusBarController(deps: StatusBarControllerDeps): Status
 		deps.display.hide();
 	};
 
-	/** Starts watching notes and refreshes. Restarts if already started. */
+	/** Starts watching notes and refreshes, restarting if already started. */
 	const start = (): void => {
 		stop();
 		// The watcher also reports setting changes, which can show or hide the item.

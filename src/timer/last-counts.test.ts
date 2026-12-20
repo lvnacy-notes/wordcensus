@@ -1,66 +1,79 @@
+/** @file Tests the record of the session note's latest figures. */
+
 import {
 	describe,
 	expect,
 	it
 } from 'vitest';
 import { createLastCounts } from './last-counts';
-import type { NoteInfo } from '../types';
-
-function buildNote(path: string, words: number): NoteInfo {
-	return {
-		count: {
-			heading: null,
-			headingFound: true,
-			mode: 'note',
-			pairs: 0,
-			words
-		},
-		path,
-		title: path
-	};
-}
+import { buildSnapshot } from '../test/fakes';
 
 describe('createLastCounts', () => {
-	it('remembers the latest count of the session\'s note', () => {
-		const counts = createLastCounts(() => 'a.md');
+	it('recalls the latest figures remembered for a note', () => {
+		const counts = createLastCounts();
 
-		counts.observe(buildNote('a.md', 10));
-		counts.observe(buildNote('a.md', 14));
+		counts.remember('a.md', buildSnapshot(10));
+		counts.remember('a.md', buildSnapshot(14));
 
-		expect(counts.recall('a.md')).toBe(14);
+		expect(counts.recall('a.md')).toEqual(buildSnapshot(14));
 	});
 
-	it('ignores every other note', () => {
-		const counts = createLastCounts(() => 'a.md');
+	it('recalls a missing region as one, not as nothing', () => {
+		const counts = createLastCounts();
+		counts.remember('a.md', buildSnapshot(10));
 
-		counts.observe(buildNote('b.md', 99));
+		counts.remember('a.md', buildSnapshot(null));
 
-		expect(counts.recall('b.md')).toBe(null);
-		expect(counts.recall('a.md')).toBe(null);
+		expect(counts.recall('a.md')?.counts).toBeNull();
 	});
 
-	it('ignores everything while no session is bound', () => {
-		const counts = createLastCounts(() => null);
+	it('recalls nothing before anything is remembered, or for another note', () => {
+		const counts = createLastCounts();
 
-		counts.observe(buildNote('a.md', 10));
-
-		expect(counts.recall('a.md')).toBe(null);
+		expect(counts.recall('a.md')).toBeNull();
+		counts.remember('a.md', buildSnapshot(10));
+		expect(counts.recall('b.md')).toBeNull();
 	});
 
-	it('returns the note it was given, and accepts none', () => {
-		const counts = createLastCounts(() => 'a.md');
-		const note = buildNote('a.md', 10);
+	it.each([[
+		'the note',
+		'Drafts/a.md',
+		'Drafts/b.md',
+		'Drafts/b.md'
+	],[
+		'its folder',
+		'Drafts',
+		'Novel',
+		'Novel/a.md'
+	]])('follows a move of %s', (
+		_name,
+		from,
+		to,
+		path
+	) => {
+		const counts = createLastCounts();
+		counts.remember('Drafts/a.md', buildSnapshot(10));
 
-		expect(counts.observe(note)).toBe(note);
-		expect(counts.observe(null)).toBe(null);
+		counts.move(from, to);
+
+		expect(counts.recall(path)?.counts?.words).toBe(10);
+		expect(counts.recall('Drafts/a.md')).toBeNull();
 	});
 
-	it('does not recall a count for a different path', () => {
-		const counts = createLastCounts(() => 'a.md');
-		counts.observe(buildNote('a.md', 10));
+	it('ignores a move of something else, including a similarly named folder', () => {
+		const counts = createLastCounts();
+		counts.remember('Drafts2/a.md', buildSnapshot(10));
 
-		const result = counts.recall('b.md');
+		counts.move('Drafts', 'Novel');
 
-		expect(result).toBe(null);
+		expect(counts.recall('Drafts2/a.md')?.counts?.words).toBe(10);
+	});
+
+	it('ignores a move while nothing is remembered', () => {
+		const counts = createLastCounts();
+
+		counts.move('a.md', 'b.md');
+
+		expect(counts.recall('b.md')).toBeNull();
 	});
 });

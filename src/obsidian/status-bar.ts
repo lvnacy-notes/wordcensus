@@ -3,6 +3,7 @@ import { createStatusBarController } from '../status-bar/status-bar-controller';
 import type {
 	NoteInfo,
 	NoteWatcher,
+	SelectionState,
 	StatusBarController,
 	StatusBarDisplay,
 	Store
@@ -35,19 +36,28 @@ function buildDisplay(plugin: Plugin): StatusBarDisplay {
  * @param store - The settings store.
  * @param watcher - The shared note watcher.
  * @param readNote - Reads the active note's count.
+ * @param selections - The active editor's selection.
  * @returns The status bar controller.
  */
 export function buildStatusBar(
 	plugin: Plugin,
 	store: Store,
 	watcher: NoteWatcher,
-	readNote: () => Promise<NoteInfo | null>
+	readNote: () => Promise<NoteInfo | null>,
+	selections: SelectionState
 ): StatusBarController {
 	return createStatusBarController({
 		display: buildDisplay(plugin),
 		readNote,
 		store,
-		// Watches only the active note.
-		watchNotes: (handler) => watcher.watch(handler, { active: true })
+		// Watches the active note and its selection.
+		watchNotes: (handler) => {
+			const stopNotes = watcher.watch(handler, { active: true });
+			const stopSelection = selections.subscribe(handler);
+			return () => {
+				stopNotes();
+				stopSelection();
+			};
+		}
 	});
 }

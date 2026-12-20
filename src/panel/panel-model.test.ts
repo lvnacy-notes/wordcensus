@@ -1,3 +1,4 @@
+/** @file Tests the panel model built for each timer mode. */
 import {
 	describe,
 	expect,
@@ -12,41 +13,65 @@ import {
 	startTimer,
 	tickTimer
 } from '../timer/timer';
-import type {
-	NoteCount,
-	NoteInfo,
-	PanelInput,
-	TimerMode,
-	TimerState
+import {
+	buildBaselines,
+	buildCounts,
+	buildNoteCount,
+	buildSettings
+} from '../test/fakes';
+import {
+	DEFAULT_COUNT_OPTIONS,
+	type NoteCount,
+	type NoteInfo,
+	type PanelInput,
+	type TimerMode,
+	type TimerState
 } from '../types';
 
-const T0 = 1_000_000;
+const DISPLAY = buildSettings();
 const MINUTE = 60_000;
+const T0 = 1_000_000;
 
+/**
+ * Builds a whole-note count of 120 words, with the given fields changed.
+ *
+ * @param overrides - Fields to change.
+ * @returns The count.
+ */
 function buildCount(overrides: Partial<NoteCount> = {}): NoteCount {
-	return {
-		heading: null,
-		headingFound: true,
-		mode: 'note',
-		pairs: 0,
-		words: 120,
-		...overrides
-	};
+	return buildNoteCount({ words: 120, ...overrides });
 }
 
+/**
+ * Builds a note with its count.
+ *
+ * @param overrides - Fields of the count to change.
+ * @param path - The note's path.
+ * @returns The note.
+ */
 function buildNote(overrides: Partial<NoteCount> = {}, path = 'a.md'): NoteInfo {
 	return {
 		count: buildCount(overrides),
 		path,
+		selection: null,
+		settings: DISPLAY,
 		title: path.replace('.md', '')
 	};
 }
 
+/**
+ * Builds the panel input for a timer mode, with the given fields changed.
+ *
+ * @param mode - The selected timer mode.
+ * @param overrides - Fields to change.
+ * @returns The input.
+ */
 function buildInput(mode: TimerMode, overrides: Partial<PanelInput> = {}): PanelInput {
 	return {
 		active: buildNote(),
 		bound: null,
 		now: T0,
+		settings: DISPLAY,
 		timer: { ...createTimer(), mode },
 		...overrides
 	};
@@ -54,6 +79,14 @@ function buildInput(mode: TimerMode, overrides: Partial<PanelInput> = {}): Panel
 
 describe('buildPanelModel', () => {
 	describe('summary', () => {
+		it('shows the figures the active note\'s values in effect switch on', () => {
+			const active = { ...buildNote(), settings: buildSettings({ showPages: true }) };
+
+			const model = buildPanelModel(buildInput('stopwatch', { active }));
+
+			expect(model.summary.headline).toBe('120 words · 1 page');
+		});
+
 		it('summarizes the active note', () => {
 			const active = buildNote({
 				mode: 'sentinel',
@@ -63,13 +96,22 @@ describe('buildPanelModel', () => {
 
 			const model = buildPanelModel(buildInput('stopwatch', { active }));
 
-			expect(model.summary).toEqual(buildSummary(active.count));
+			expect(model.summary).toEqual(buildSummary(active.count, DISPLAY));
+		});
+
+		it('shows the active note\'s selection against its region, and leaves the region words row alone', () => {
+			const active = { ...buildNote(), selection: buildCounts(12) };
+
+			const model = buildPanelModel(buildInput('session', { active }));
+
+			expect(model.summary.headline).toBe('12 of 120 words');
+			expect(model.rows).toContainEqual({ label: 'Region words', value: '120' });
 		});
 
 		it('summarizes no note when none is open', () => {
 			const model = buildPanelModel(buildInput('stopwatch', { active: null }));
 
-			expect(model.summary).toEqual(buildSummary(null));
+			expect(model.summary).toEqual(buildSummary(null, DISPLAY));
 		});
 	});
 
@@ -144,6 +186,80 @@ describe('buildPanelModel', () => {
 			]);
 		});
 
+		it('shows Words written against the baseline taken with the options in effect', () => {
+			const timer = startTimer(
+				{ ...createTimer(), mode: 'session' },
+				T0,
+				{ baselines: buildBaselines(1000, { '11000': 1500 }), path: 'novel.md' }
+			);
+
+			const model = buildPanelModel(buildInput('session', {
+				active: buildNote({ words: 1100 }, 'novel.md'),
+				bound: buildNote({ words: 1100 }, 'novel.md'),
+				now: T0 + 2 * MINUTE,
+				timer
+			}));
+
+			expect(model.rows).toContainEqual({ label: 'Words written', value: '+100' });
+			expect(model.rows).toContainEqual({ label: 'Region words', value: '1100' });
+		});
+
+		it('moves Region words and not Words written when code blocks are included', () => {
+			const timer = startTimer(
+				{ ...createTimer(), mode: 'session' },
+				T0,
+				{ baselines: buildBaselines(1000, { '11000': 1500 }), path: 'novel.md' }
+			);
+
+			const note = { ...buildNote({ words: 1600 }, 'novel.md'), settings: buildSettings({ includeCodeBlocks: true }) };
+
+			const model = buildPanelModel(buildInput('session', {
+				active: note,
+				bound: note,
+				now: T0 + 2 * MINUTE,
+				timer
+			}));
+
+			expect(model.rows).toContainEqual({ label: 'Words written', value: '+100' });
+			expect(model.rows).toContainEqual({ label: 'Region words', value: '1600' });
+		});
+
+		it('counts Words written with the bound note\'s settings and Region words with the active note\'s', () => {
+			const timer = startTimer(
+				{ ...createTimer(), mode: 'session' },
+				T0,
+				{ baselines: buildBaselines(1000, { '11000': 1500 }), path: 'novel.md' }
+			);
+			const bound = { ...buildNote({ words: 1600 }, 'novel.md'), settings: buildSettings({ includeCodeBlocks: true }) };
+
+			const model = buildPanelModel(buildInput('session', {
+				active: buildNote({ words: 40 }, 'other.md'),
+				bound,
+				now: T0 + 2 * MINUTE,
+				timer
+			}));
+
+			expect(model.rows).toContainEqual({ label: 'Words written', value: '+100' });
+			expect(model.rows).toContainEqual({ label: 'Region words', value: '40' });
+		});
+
+		it('shows dashes for the figures of a session whose region was missing at the start', () => {
+			const timer = startTimer(
+				{ ...createTimer(), mode: 'session' },
+				T0,
+				{ baselines: buildBaselines(null), path: 'novel.md' }
+			);
+
+			const model = buildPanelModel(buildInput('session', {
+				bound: buildNote({ words: 50 }, 'novel.md'),
+				now: T0 + MINUTE,
+				timer
+			}));
+
+			expect(model.rows).toContainEqual({ label: 'Words written', value: '—' });
+			expect(model.rows).toContainEqual({ label: 'Words per minute', value: '—' });
+		});
+
 		it('rounds the rate to a whole number', () => {
 			const bound = buildNote({ words: 200 }, 'novel.md');
 			const timer = startTimer(
@@ -183,7 +299,8 @@ describe('buildPanelModel', () => {
 				running,
 				'drafts/novel.md',
 				T0 + 2 * MINUTE,
-				160
+				160,
+				DEFAULT_COUNT_OPTIONS
 			);
 
 			const model = buildPanelModel(buildInput('session', {
@@ -213,7 +330,8 @@ describe('buildPanelModel', () => {
 				running,
 				'novel.md',
 				T0 + MINUTE,
-				null
+				null,
+				DEFAULT_COUNT_OPTIONS
 			);
 
 			const model = buildPanelModel(buildInput('session', { bound: null, timer }));

@@ -1,15 +1,5 @@
 import { type App } from 'obsidian';
-
-/******************************************************************************
- * Declared Variables and Constants
-******************************************************************************/
-
-/** The view type registered for the panel. */
-export const VIEW_TYPE = 'wordcensus-panel';
-
-/******************************************************************************
- * Functions
-******************************************************************************/
+import { VIEW_TYPE } from '../types';
 
 /**
  * Reveals the panel in the right sidebar, creating it if it is not open.

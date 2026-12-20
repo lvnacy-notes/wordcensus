@@ -1,12 +1,11 @@
+/** @file Tests the pure timer state machine. */
 import {
 	describe,
 	expect,
 	it
 } from 'vitest';
 import {
-	DEFAULT_COUNTDOWN_MS,
-	MAX_COUNTDOWN_MS,
-	MIN_COUNTDOWN_MS,
+	characterBaseline,
 	createTimer,
 	elapsedMs,
 	endSession,
@@ -24,12 +23,17 @@ import {
 	startTimer,
 	tickTimer
 } from './timer';
-import type {
-	CountdownRun,
-	Run,
-	SessionBinding,
-	TimerMode,
-	TimerState
+import { buildBaselines } from '../test/fakes';
+import {
+	DEFAULT_COUNT_OPTIONS,
+	DEFAULT_COUNTDOWN_MS,
+	MAX_COUNTDOWN_MS,
+	MIN_COUNTDOWN_MS,
+	type CountdownRun,
+	type Run,
+	type SessionBinding,
+	type TimerMode,
+	type TimerState
 } from '../types';
 
 const SECOND = 1000;
@@ -37,12 +41,22 @@ const MINUTE = 60 * SECOND;
 const T0 = 1_000_000;
 const NOTE: SessionBinding = { path: 'Draft.md', baselineWords: 100 };
 
-/** A fresh timer with the given mode selected. */
+/**
+ * A fresh timer with the given mode selected.
+ *
+ * @param mode - The mode.
+ * @returns The timer.
+ */
 function selecting(mode: TimerMode): TimerState {
 	return { ...createTimer(), mode };
 }
 
-/** A countdown of the given length, selected and started at T0. */
+/**
+ * A countdown that started at `T0`.
+ *
+ * @param durationMs - The countdown's length in milliseconds.
+ * @returns The timer.
+ */
 function runningCountdown(durationMs: number): TimerState {
 	const base = setCountdownDuration(selecting('countdown'), durationMs);
 	return startTimer(base, T0);
@@ -349,7 +363,8 @@ describe('resetTimer', () => {
 			),
 			NOTE.path,
 			T0 + MINUTE,
-			150
+			150,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		const result = resetTimer(ended);
@@ -428,7 +443,8 @@ describe('sessionStats', () => {
 		const result = sessionStats(
 			running,
 			T0 + 2 * MINUTE,
-			130
+			130,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result).toEqual({
@@ -450,7 +466,8 @@ describe('sessionStats', () => {
 		const result = sessionStats(
 			resumed,
 			T0 + 12 * MINUTE,
-			110
+			110,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result.elapsedMs).toBe(2 * MINUTE);
@@ -467,7 +484,8 @@ describe('sessionStats', () => {
 		const result = sessionStats(
 			running,
 			T0 + MINUTE,
-			95
+			95,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result.wordsWritten).toBe(-5);
@@ -484,7 +502,8 @@ describe('sessionStats', () => {
 		const result = sessionStats(
 			running,
 			T0,
-			110
+			110,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result.wordsWritten).toBe(10);
@@ -501,7 +520,8 @@ describe('sessionStats', () => {
 		const result = sessionStats(
 			running,
 			T0 + 2 * MINUTE,
-			null
+			null,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result).toEqual({
@@ -517,7 +537,8 @@ describe('sessionStats', () => {
 		const result = sessionStats(
 			running,
 			T0 + MINUTE,
-			500
+			500,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result).toEqual({
@@ -528,7 +549,12 @@ describe('sessionStats', () => {
 	});
 });
 
-/** A session bound to `path` and started at T0, with 100 words at the start. */
+/**
+ * A session that started at `T0` on a note.
+ *
+ * @param path - The note's path.
+ * @returns The timer.
+ */
 function sessionBoundTo(path: string): TimerState {
 	return startTimer(
 		selecting('session'),
@@ -536,6 +562,27 @@ function sessionBoundTo(path: string): TimerState {
 		{ path, baselineWords: 100 }
 	);
 }
+
+describe('characterBaseline', () => {
+	it('gives the figures taken with the include choices in effect', () => {
+		const binding = { baselines: buildBaselines(10, { '11000': 20 }), path: 'a.md' };
+
+		const result = characterBaseline(binding, {
+			includeCodeBlocks: true,
+			includeComments: false,
+			includeEmbeds: false,
+			includeFootnotes: true,
+			includeInlineCode: false
+		});
+
+		expect(result?.characters).toBe(100);
+	});
+
+	it('has none for a session saved by 1.0.x, or with no note', () => {
+		expect(characterBaseline({ baselineWords: 10, path: 'a.md' }, DEFAULT_COUNT_OPTIONS)).toBeNull();
+		expect(characterBaseline(null, DEFAULT_COUNT_OPTIONS)).toBeNull();
+	});
+});
 
 describe('endSession', () => {
 	it('pauses and unbinds the session and keeps its figures', () => {
@@ -545,7 +592,8 @@ describe('endSession', () => {
 			running,
 			'Draft.md',
 			T0 + 2 * MINUTE,
-			160
+			160,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result.session).toEqual({
@@ -567,7 +615,8 @@ describe('endSession', () => {
 			running,
 			'Draft.md',
 			T0 + 2 * MINUTE,
-			null
+			null,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result.session.result).toEqual({
@@ -585,7 +634,8 @@ describe('endSession', () => {
 			paused,
 			'Draft.md',
 			T0 + 10 * SECOND,
-			110
+			110,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result.session.accumulatedMs).toBe(5 * SECOND);
@@ -598,7 +648,8 @@ describe('endSession', () => {
 			running,
 			'Drafts',
 			T0 + MINUTE,
-			130
+			130,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result.session.result?.path).toBe('Drafts/Draft.md');
@@ -612,7 +663,8 @@ describe('endSession', () => {
 			running,
 			'Other.md',
 			T0 + MINUTE,
-			130
+			130,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result).toBe(running);
@@ -625,7 +677,8 @@ describe('endSession', () => {
 			running,
 			'Drafts',
 			T0 + MINUTE,
-			130
+			130,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result).toBe(running);
@@ -638,7 +691,8 @@ describe('endSession', () => {
 			unbound,
 			'Draft.md',
 			T0 + MINUTE,
-			130
+			130,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result).toBe(unbound);
@@ -651,7 +705,8 @@ describe('endSession', () => {
 			withStopwatch,
 			'Draft.md',
 			T0 + MINUTE,
-			130
+			130,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		expect(result.stopwatch).toEqual({ accumulatedMs: 0, startedAt: T0 });
@@ -662,7 +717,8 @@ describe('endSession', () => {
 			sessionBoundTo('Draft.md'),
 			'Draft.md',
 			T0 + MINUTE,
-			130
+			130,
+			DEFAULT_COUNT_OPTIONS
 		);
 
 		const result = startTimer(

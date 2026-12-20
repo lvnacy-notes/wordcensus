@@ -1,18 +1,23 @@
+/** @file Tests settings normalization and the saved form of the settings and timer. */
 import {
 	describe,
 	expect,
 	it
 } from 'vitest';
 import {
-	DEFAULT_SETTINGS,
-	MAX_COUNTDOWN_MINUTES,
-	MIN_COUNTDOWN_MINUTES,
 	buildSaveData,
 	normalizeSettings,
-	timerFromData
+	timerFromData,
+	usesCharacterChoices
 } from './settings';
-import { MALFORMED_SETTINGS, buildSettings } from '../test/fakes';
+import { buildBaselines, buildSettings } from '../test/fakes';
 import { createTimer, startTimer } from '../timer/timer';
+import {
+	DEFAULT_SETTINGS,
+	MAX_COUNTDOWN_MINUTES,
+	MIN_COUNTDOWN_MINUTES
+} from '../types';
+import { MALFORMED_SETTINGS } from '../test/test-types';
 
 const MINUTE = 60 * 1000;
 const T0 = 1_000_000;
@@ -66,13 +71,22 @@ describe('normalizeSettings', () => {
 
 	it('keeps valid saved values', () => {
 		const settings = buildSettings({
+			charactersPerPage: 1800,
 			defaultCountdownMinutes: 45,
 			heading: 'Draft',
 			includeCodeBlocks: true,
+			includeComments: true,
 			includeEmbeds: true,
 			includeFootnotes: false,
+			includeFormattingInCharacterCount: true,
+			includeInlineCode: true,
+			includeSpacesInCharacterCount: true,
 			keepTimerState: true,
-			showStatusBar: false
+			pageUnit: 'characters',
+			showCharacters: true,
+			showPages: true,
+			showStatusBar: false,
+			wordsPerPage: 300
 		});
 
 		const result = normalizeSettings(JSON.parse(JSON.stringify(settings)));
@@ -88,12 +102,141 @@ describe('normalizeSettings', () => {
 		expect(result).toEqual(DEFAULT_SETTINGS);
 	});
 
+	it.each([
+		['includeFormattingInCharacterCount'],
+		['includeSpacesInCharacterCount'],
+		['showCharacters'],
+		['showPages']
+	] as const)('turns %s off for data saved without it', (field) => {
+		const raw = { heading: 'Draft', includeCodeBlocks: true };
+
+		const result = normalizeSettings(raw);
+
+		expect(result[field]).toBe(false);
+	});
+
+	it('keeps the whitespace settings', () => {
+		const result = normalizeSettings({ revealWhitespace: true, whitespaceRevealScope: 'note' });
+
+		expect(result).toMatchObject({ revealWhitespace: true, whitespaceRevealScope: 'note' });
+	});
+
 	it('trims whitespace around the heading', () => {
 		const raw = { heading: '  Chapter 3  ' };
 
 		const result = normalizeSettings(raw);
 
 		expect(result.heading).toBe('Chapter 3');
+	});
+
+	it.each([['wordsPerPage', 250],['charactersPerPage', 1500]] as const)('uses the default %s when there is none', (field, expected) => {
+		const raw = {};
+
+		const result = normalizeSettings(raw);
+
+		expect(result[field]).toBe(expected);
+	});
+
+	it.each([['wordsPerPage'],['charactersPerPage']] as const)('raises %s below 1 to 1', (field) => {
+		const raw = { [field]: 0 };
+
+		const result = normalizeSettings(raw);
+
+		expect(result[field]).toBe(1);
+	});
+
+	it.each([['wordsPerPage'],['charactersPerPage']] as const)('raises a negative %s to 1', (field) => {
+		const raw = { [field]: -40 };
+
+		const result = normalizeSettings(raw);
+
+		expect(result[field]).toBe(1);
+	});
+
+	it.each([['wordsPerPage'],['charactersPerPage']] as const)('rounds a fractional %s to a whole number', (field) => {
+		const raw = { [field]: 12.6 };
+
+		const result = normalizeSettings(raw);
+
+		expect(result[field]).toBe(13);
+	});
+
+	it.each([['wordsPerPage'],['charactersPerPage']] as const)('keeps a large %s as entered', (field) => {
+		const raw = { [field]: 5_000_000 };
+
+		const result = normalizeSettings(raw);
+
+		expect(result[field]).toBe(5_000_000);
+	});
+
+	it.each([
+		[
+			'wordsPerPage',
+			'many',
+			250
+		],
+		[
+			'wordsPerPage',
+			Infinity,
+			250
+		],
+		[
+			'wordsPerPage',
+			NaN,
+			250
+		],
+		[
+			'charactersPerPage',
+			null,
+			1500
+		],
+		[
+			'charactersPerPage',
+			-Infinity,
+			1500
+		]
+	] as const)('uses the default for a %s of %s', (field, value, expected) => {
+		const raw = { [field]: value };
+
+		const result = normalizeSettings(raw);
+
+		expect(result[field]).toBe(expected);
+	});
+
+	it.each([['words'],['characters']] as const)('keeps a page unit of %s', (unit) => {
+		const raw = { pageUnit: unit };
+
+		const result = normalizeSettings(raw);
+
+		expect(result.pageUnit).toBe(unit);
+	});
+
+	it.each([
+		['pages'],
+		[3],
+		[null]
+	])('turns an unknown page unit of %s into words', (unit) => {
+		const raw = { pageUnit: unit };
+
+		const result = normalizeSettings(raw);
+
+		expect(result.pageUnit).toBe('words');
+	});
+
+	it('keeps each unit\'s page size when the unit is switched', () => {
+		const stored = buildSettings({
+			charactersPerPage: 1800,
+			pageUnit: 'characters',
+			wordsPerPage: 300
+		});
+
+		const switched = normalizeSettings({ ...stored, pageUnit: 'words' });
+
+		expect(switched).toMatchObject({
+			charactersPerPage: 1800,
+			pageUnit: 'words',
+			wordsPerPage: 300
+		});
 	});
 
 	it('rounds a fractional countdown length', () => {
@@ -166,6 +309,26 @@ describe('timerFromData', () => {
 		expect(result.countdown.durationMs).toBe(10 * MINUTE);
 	});
 
+	it('restores a session saved by 1.0.x, with its one word baseline', () => {
+		const settings = buildSettings({ keepTimerState: true });
+		const raw = { timer: { mode: 'session', session: { accumulatedMs: 9000, binding: { baselineWords: 120, path: 'Draft.md' } } } };
+
+		const result = timerFromData(raw, settings);
+
+		expect(result.session.binding).toEqual({ baselineWords: 120, path: 'Draft.md' });
+		expect(result.session.accumulatedMs).toBe(9000);
+	});
+
+	it('restores a saved session with its baselines for every choice', () => {
+		const settings = buildSettings({ keepTimerState: true });
+		const baselines = buildBaselines(120, { '11000': 700 });
+		const raw: unknown = JSON.parse(JSON.stringify({ timer: { mode: 'session', session: { binding: { baselines, path: 'Draft.md' } } } }));
+
+		const result = timerFromData(raw, settings);
+
+		expect(result.session.binding).toEqual({ baselines, path: 'Draft.md' });
+	});
+
 	it('restores the saved timer, paused, when keeping timer state is on', () => {
 		const settings = buildSettings({ keepTimerState: true });
 		const raw = { timer: { stopwatch: { accumulatedMs: 5000, startedAt: T0 } } };
@@ -173,5 +336,25 @@ describe('timerFromData', () => {
 		const result = timerFromData(raw, settings);
 
 		expect(result.stopwatch).toEqual({ accumulatedMs: 5000, startedAt: null });
+	});
+});
+
+describe('usesCharacterChoices', () => {
+	it('is true when the character count is shown', () => {
+		const settings = buildSettings({ showCharacters: true });
+
+		expect(usesCharacterChoices(settings)).toBe(true);
+	});
+
+	it('is true when a page is measured in characters', () => {
+		const settings = buildSettings({ pageUnit: 'characters' });
+
+		expect(usesCharacterChoices(settings)).toBe(true);
+	});
+
+	it('is false with characters hidden and pages measured in words', () => {
+		const settings = buildSettings({ showPages: true });
+
+		expect(usesCharacterChoices(settings)).toBe(false);
 	});
 });
