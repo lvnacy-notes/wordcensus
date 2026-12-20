@@ -11,8 +11,8 @@ import type {
 	BlockControllerDeps,
 	BlockCount,
 	BlockView,
-	NoteCount,
-	WordCensusSettings
+	NoteSelection,
+	SessionCount,
 } from '../types';
 
 /******************************************************************************
@@ -32,7 +32,7 @@ interface Counted {
 	notePath: string;
 	/** The note the session was bound to when it was read, or null. */
 	boundPath: string | null;
-	session: { count: NoteCount | null; settings: WordCensusSettings };
+	session: SessionCount;
 }
 
 /******************************************************************************
@@ -121,7 +121,8 @@ export function createBlockController(deps: BlockControllerDeps): BlockControlle
 			block: countBlock(
 				note,
 				deps.options,
-				settings
+				settings,
+				deps.readSelection()
 			),
 			boundPath: path,
 			notePath: note.path,
@@ -139,6 +140,18 @@ export function createBlockController(deps: BlockControllerDeps): BlockControlle
 		refresh().catch((error: unknown) => {
 			console.error('Word Census: failed to read the note', error);
 		});
+	};
+
+	/**
+	 * Reads again when the selection is in this block's note, or when the block
+	 * showed a selection that is now gone or elsewhere.
+	 *
+	 * @param selection - The new selection, or `null` for none.
+	 */
+	const followSelection = (selection: NoteSelection | null): void => {
+		if (counted !== null && (selection?.path === counted.notePath || counted.block.selection !== null)) {
+			refreshQuietly();
+		}
 	};
 
 	/** Redraws on a timer change, reading again when the session has moved to another note. */
@@ -169,9 +182,11 @@ export function createBlockController(deps: BlockControllerDeps): BlockControlle
 		close();
 		view = createBlockView(host, (path) => deps.openNote(path));
 		const stopWatching = deps.watchNotes(refreshQuietly);
+		const stopSelection = deps.subscribeSelection(followSelection);
 		const stopTimer = needsSession ? deps.subscribeTimer(followTimer) : null;
 		release = () => {
 			stopWatching();
+			stopSelection();
 			stopTimer?.();
 		};
 		refreshQuietly();

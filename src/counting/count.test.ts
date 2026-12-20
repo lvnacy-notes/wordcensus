@@ -194,7 +194,7 @@ describe('countWords', () => {
 		it('does not mistake inline triple backticks for a fence', () => {
 			const inline = '```foo``` bar';
 
-			const result = countWords(inline);
+			const result = countWords(inline, { includeInlineCode: true });
 
 			expect(result).toBe(2);
 		});
@@ -436,6 +436,47 @@ describe('countWords', () => {
 			const result = countWords(text);
 
 			expect(result).toBe(17);
+		});
+	});
+
+	describe('inline code', () => {
+		it('is left out by default', () => {
+			const result = countWords('run `npm test` now');
+
+			expect(result).toBe(2);
+		});
+
+		it('is counted as written when included', () => {
+			const result = countWords('see `[label](two words)` now', { includeInlineCode: true });
+
+			expect(result).toBe(4);
+		});
+
+		it('never opens a comment, whether or not it is counted', () => {
+			const text = 'a `<!--` b c `%%` d';
+
+			expect(countWords(text)).toBe(4);
+			expect(countWords(text, { includeInlineCode: true })).toBe(4);
+		});
+
+		it('does not open at an escaped backtick', () => {
+			const result = countWords('a \\`b c\\` d');
+
+			expect(result).toBe(4);
+		});
+	});
+
+	describe('included comments', () => {
+		it.each([['an HTML comment', 'a <!-- b c --> d'],['an Obsidian comment', 'a %% b c %% d']])('counts the text of %s', (_name, text) => {
+			const result = countWords(text, { includeComments: true });
+
+			expect(result).toBe(4);
+		});
+
+		it('never counts a sentinel marker', () => {
+			const result = countWords('a <!-- word count start --> b', { includeComments: true });
+
+			expect(result).toBe(2);
 		});
 	});
 });

@@ -115,10 +115,9 @@ export interface SessionRun extends Run {
 }
 
 /** The note a session is asked to start on. */
-export interface SessionStart {
+export interface SessionStart extends SessionBinding {
 	/** The note's region counted every way, now. */
 	baselines: SessionBaselines;
-	path: string;
 }
 
 export interface SessionStats {

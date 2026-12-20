@@ -113,7 +113,11 @@ export function buildPanelModel(input: PanelInput): PanelModel {
 	const base = {
 		mode: timer.mode,
 		running: isRunning(run),
-		summary: buildSummary(input.active?.count ?? null, input.active?.settings ?? input.settings)
+		summary: buildSummary(
+			input.active?.count ?? null,
+			input.active?.settings ?? input.settings,
+			input.active?.selection ?? null
+		)
 	};
 
 	switch (timer.mode) {

@@ -2,20 +2,22 @@
  * @file Counts the words and characters of one note's region: the text between
  * sentinel markers, else under the configured heading, else the whole note.
  */
-
-import { countText } from './count';
+import { countRanges } from './count';
 import {
 	countSentinelMarkers,
 	extractHeadingRegion,
 	extractRegion
 } from './region';
+import { countSelection } from '../selection/selection-model';
 import type {
 	CountOptions,
 	NoteCount,
 	NoteFigures,
 	NoteInfo,
+	NoteSelection,
 	NoteText,
 	RegionSnapshot,
+	SourceRange,
 	TextCounts,
 	WordCensusSettings
 } from '../types';
@@ -54,7 +56,11 @@ export function countHeading(
 ): NoteCount {
 	const region = extractHeadingRegion(text, heading);
 	return {
-		...figures(region?.text ?? null, settings),
+		...figures(
+			text,
+			region?.ranges ?? null,
+			settings
+		),
 		heading: region?.heading ?? heading.trim(),
 		headingFound: region !== null,
 		markers: { ends: 0, starts: 0 },
@@ -82,7 +88,11 @@ export function countNote(
 	const region = extractRegion(text, { heading: effectiveHeading(settings, headingOverride) });
 	const missing = region.mode === 'heading' && !region.found;
 	return {
-		...figures(missing ? null : region.text, settings),
+		...figures(
+			text,
+			missing ? null : region.ranges,
+			settings
+		),
 		heading: region.mode === 'heading' ? region.heading : null,
 		headingFound: !missing,
 		markers: region.mode === 'sentinel' ? countSentinelMarkers(text) : { ends: 0, starts: 0 },
@@ -113,7 +123,7 @@ export function countsOf(count: NoteCount): TextCounts | null {
 		|| words === null) {
 		return null;
 	}
-	
+
 	return {
 		characters,
 		charactersFormatted,
@@ -129,9 +139,14 @@ export function countsOf(count: NoteCount): TextCounts | null {
  *
  * @param note - The note's text, heading override and block settings.
  * @param saved - The saved settings.
- * @returns The note with its count and the values in effect.
+ * @param selection - The active editor's selection, counted when it is in this note.
+ * @returns The note with its count, its selection count and the values in effect.
  */
-export function describeNote(note: NoteText, saved: WordCensusSettings): NoteInfo {
+export function describeNote(
+	note: NoteText,
+	saved: WordCensusSettings,
+	selection: NoteSelection | null = null
+): NoteInfo {
 	const settings = { ...saved, ...note.blockSettings };
 	return {
 		count: countNote(
@@ -140,6 +155,18 @@ export function describeNote(note: NoteText, saved: WordCensusSettings): NoteInf
 			note.headingOverride
 		),
 		path: note.path,
+		selection: selection?.path === note.path
+			? countSelection(
+				selection,
+				note.text,
+				regionRanges(
+					note.text,
+					settings,
+					note.headingOverride
+				),
+				settings
+			)
+			: null,
 		settings,
 		title: note.title
 	};
@@ -159,14 +186,53 @@ export function effectiveHeading(settings: WordCensusSettings, headingOverride: 
 }
 
 /**
- * Counts a region's text.
+ * Counts a region of a note.
  *
- * @param text - The region text, or `null` when the region is missing.
+ * @param text - The note text.
+ * @param ranges - The region's ranges, or `null` when the region is missing.
  * @param settings - The plugin settings supplying the counting options.
  * @returns The figures, all `null` for a missing region.
  */
-function figures(text: string | null, settings: WordCensusSettings): NoteFigures {
-	return text === null ? { ...NO_FIGURES } : countText(text, settings);
+function figures(
+	text: string,
+	ranges: readonly SourceRange[] | null,
+	settings: WordCensusSettings
+): NoteFigures {
+	return ranges === null
+		? { ...NO_FIGURES }
+		: countRanges(
+			text.replace(/\r\n?/g, '\n'),
+			ranges,
+			settings
+		);
+}
+
+/**
+ * Gets the ranges of the section under `heading`.
+ *
+ * @param text - The note text.
+ * @param heading - The heading to find.
+ * @returns The ranges in the text with LF line endings, or `null` when the heading is not in the note.
+ */
+export function headingRanges(text: string, heading: string): SourceRange[] | null {
+	return extractHeadingRegion(text, heading)?.ranges ?? null;
+}
+
+/**
+ * Gets the ranges of the region `countNote` counts.
+ *
+ * @param text - The note text.
+ * @param settings - The plugin settings supplying the heading.
+ * @param headingOverride - A per-note heading, or `null` to use the configured one.
+ * @returns The ranges in the text with LF line endings, or `null` when the region is missing.
+ */
+export function regionRanges(
+	text: string,
+	settings: WordCensusSettings,
+	headingOverride: string | null = null
+): SourceRange[] | null {
+	const region = extractRegion(text, { heading: effectiveHeading(settings, headingOverride) });
+	return region.mode === 'heading' && !region.found ? null : region.ranges;
 }
 
 /**
@@ -182,8 +248,10 @@ export function snapshotOf(count: NoteCount, options: CountOptions): RegionSnaps
 		heading: count.mode === 'heading' ? count.heading : null,
 		include: {
 			includeCodeBlocks: options.includeCodeBlocks,
+			includeComments: options.includeComments,
 			includeEmbeds: options.includeEmbeds,
-			includeFootnotes: options.includeFootnotes
+			includeFootnotes: options.includeFootnotes,
+			includeInlineCode: options.includeInlineCode
 		},
 		markers: count.markers,
 		mode: count.mode

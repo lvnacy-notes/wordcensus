@@ -1,12 +1,12 @@
 /**
- * @file Splits a region into the parts the word and character counters share:
- * frontmatter, fenced code and footnote definitions. Imports nothing from
- * Obsidian.
+ * @file Splits a region into the parts the word and character counters share,
+ * fenced code and footnote definitions, and sets text aside from their cleaning
+ * rules. Imports nothing from Obsidian.
  */
 import {
 	FENCE_OPEN,
-	FRONTMATTER,
-	type TextSegment
+	type TextSegment,
+	type TokenStore
 } from '../types';
 
 /******************************************************************************
@@ -19,9 +19,30 @@ const FOOTNOTE_CONTINUATION = /^(?: {4}|\t)\S/;
 /** The first line of a footnote definition. Group 1 is its marker; group 2 is its text. */
 const FOOTNOTE_DEFINITION = /^([ \t]{0,3}\[\^[^\]\s]+\]:[ \t]*)(.*)$/;
 
+/** A placeholder. Group 1 is its index. */
+const TOKEN = /\uFDD0(\d+)\uFDD1/g;
+
+/** Marks the end of a placeholder. */
+const TOKEN_CLOSE = '\uFDD1';
+
+/** Marks the start of a placeholder; a code point that is never part of a text. */
+const TOKEN_OPEN = '\uFDD0';
+
 /******************************************************************************
  * Functions
 ******************************************************************************/
+
+/**
+ * Creates a store of text set aside behind placeholders.
+ *
+ * @returns The store.
+ */
+export function createTokens(): TokenStore {
+	const held: string[] = [];
+	const restore = (text: string): string => text.replace(TOKEN, (_match, index: string) => restore(held[Number(index)] ?? ''));
+	const hold = (value: string): string => `${ TOKEN_OPEN }${ held.push(value) - 1 }${ TOKEN_CLOSE }`;
+	return { hold, restore };
+}
 
 /**
  * Tells whether a line continues a footnote definition: it is indented, or it
@@ -147,14 +168,4 @@ export function splitFences(text: string): TextSegment[] {
 	}
 	flushProse();
 	return segments;
-}
-
-/**
- * Removes leading frontmatter.
- *
- * @param text - The text, with LF line endings.
- * @returns The text without frontmatter.
- */
-export function stripFrontmatter(text: string): string {
-	return text.replace(FRONTMATTER, '');
 }

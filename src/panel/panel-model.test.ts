@@ -15,6 +15,7 @@ import {
 } from '../timer/timer';
 import {
 	buildBaselines,
+	buildCounts,
 	buildNoteCount,
 	buildSettings
 } from '../test/fakes';
@@ -52,6 +53,7 @@ function buildNote(overrides: Partial<NoteCount> = {}, path = 'a.md'): NoteInfo 
 	return {
 		count: buildCount(overrides),
 		path,
+		selection: null,
 		settings: DISPLAY,
 		title: path.replace('.md', '')
 	};
@@ -95,6 +97,15 @@ describe('buildPanelModel', () => {
 			const model = buildPanelModel(buildInput('stopwatch', { active }));
 
 			expect(model.summary).toEqual(buildSummary(active.count, DISPLAY));
+		});
+
+		it('shows the active note\'s selection against its region, and leaves the region words row alone', () => {
+			const active = { ...buildNote(), selection: buildCounts(12) };
+
+			const model = buildPanelModel(buildInput('session', { active }));
+
+			expect(model.summary.headline).toBe('12 of 120 words');
+			expect(model.rows).toContainEqual({ label: 'Region words', value: '120' });
 		});
 
 		it('summarizes no note when none is open', () => {
@@ -179,7 +190,7 @@ describe('buildPanelModel', () => {
 			const timer = startTimer(
 				{ ...createTimer(), mode: 'session' },
 				T0,
-				{ baselines: buildBaselines(1000, { '110': 1500 }), path: 'novel.md' }
+				{ baselines: buildBaselines(1000, { '11000': 1500 }), path: 'novel.md' }
 			);
 
 			const model = buildPanelModel(buildInput('session', {
@@ -197,7 +208,7 @@ describe('buildPanelModel', () => {
 			const timer = startTimer(
 				{ ...createTimer(), mode: 'session' },
 				T0,
-				{ baselines: buildBaselines(1000, { '110': 1500 }), path: 'novel.md' }
+				{ baselines: buildBaselines(1000, { '11000': 1500 }), path: 'novel.md' }
 			);
 
 			const note = { ...buildNote({ words: 1600 }, 'novel.md'), settings: buildSettings({ includeCodeBlocks: true }) };
@@ -217,7 +228,7 @@ describe('buildPanelModel', () => {
 			const timer = startTimer(
 				{ ...createTimer(), mode: 'session' },
 				T0,
-				{ baselines: buildBaselines(1000, { '110': 1500 }), path: 'novel.md' }
+				{ baselines: buildBaselines(1000, { '11000': 1500 }), path: 'novel.md' }
 			);
 			const bound = { ...buildNote({ words: 1600 }, 'novel.md'), settings: buildSettings({ includeCodeBlocks: true }) };
 

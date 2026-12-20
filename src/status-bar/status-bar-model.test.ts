@@ -5,7 +5,11 @@ import {
 	it
 } from 'vitest';
 import { buildStatusContent } from './status-bar-model';
-import { buildNoteCount, buildSettings } from '../test/fakes';
+import {
+	buildCounts,
+	buildNoteCount,
+	buildSettings
+} from '../test/fakes';
 import type { NoteCount } from '../types';
 
 const DISPLAY = buildSettings();
@@ -83,5 +87,15 @@ describe('buildStatusContent', () => {
 		const content = buildStatusContent(region, display);
 
 		expect(content?.text).toBe(expected);
+	});
+
+	it('shows the selection against the region and keeps the region mark', () => {
+		const content = buildStatusContent(
+			count({ mode: 'sentinel', pairs: 1 }),
+			DISPLAY,
+			buildCounts(12)
+		);
+
+		expect(content?.text).toBe('12 of 142 words (region)');
 	});
 });

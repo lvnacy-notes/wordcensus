@@ -240,7 +240,8 @@ describe('countCharacters', () => {
 		expectForms(
 			text,
 			plain,
-			formatted
+			formatted,
+			{ includeInlineCode: true }
 		);
 	});
 
@@ -353,7 +354,8 @@ describe('countCharacters', () => {
 		expectForms(
 			'[**bold** and `code`](x)',
 			'bold and code',
-			'[**bold** and `code`]()'
+			'[**bold** and `code`]()',
+			{ includeInlineCode: true }
 		);
 	});
 
@@ -361,7 +363,8 @@ describe('countCharacters', () => {
 		expectForms(
 			'a﷐0﷑b `c`',
 			'a0b c',
-			'a0b `c`'
+			'a0b `c`',
+			{ includeInlineCode: true }
 		);
 	});
 
@@ -393,7 +396,91 @@ describe('countCharacters', () => {
 		expectForms(
 			text,
 			plain,
+			formatted,
+			{ includeInlineCode: true }
+		);
+	});
+
+	it.each([
+		[
+			'code and its backticks',
+			'run `a b` now',
+			'run now',
+			'run now'
+		],
+		[
+			'a comment marker inside it',
+			'`%%` still shown',
+			'still shown',
+			'still shown'
+		],
+		[
+			'code inside a link label',
+			'[see `x`](url)',
+			'see',
+			'[see ]()'
+		]
+	])('leaves out inline %s while inline code is excluded', (
+		_name,
+		text,
+		plain,
+		formatted
+	) => {
+		expectForms(
+			text,
+			plain,
 			formatted
+		);
+	});
+
+	it.each([
+		[
+			'an HTML comment',
+			'a <!-- b c --> d',
+			'a b c d',
+			'a <!-- b c --> d'
+		],
+		[
+			'an Obsidian comment',
+			'a %% **b** %% d',
+			'a b d',
+			'a %% **b** %% d'
+		],
+		[
+			'a fence inside a comment',
+			'a\n%%\n```\nx\n```\n%%\nd',
+			'a d',
+			'a %% %% d'
+		]
+	])('counts %s when comments are included', (
+		_name,
+		text,
+		plain,
+		formatted
+	) => {
+		expectForms(
+			text,
+			plain,
+			formatted,
+			{ includeComments: true }
+		);
+	});
+
+	it('never counts a sentinel marker, even inside an included comment', () => {
+		expectForms(
+			'%% a <!-- word count start --> b %%',
+			'a b',
+			'%% a b %%',
+			{ includeComments: true }
+		);
+	});
+
+	it('leaves out inline code inside an included comment while inline code is excluded', () => {
+		expectForms(
+			'%% a `b` %%',
+			'a',
+			'%% a %%',
+			{ includeComments: true }
 		);
 	});
 

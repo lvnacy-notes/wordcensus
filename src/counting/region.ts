@@ -1,10 +1,9 @@
 /** @file Pure extraction of the region of a note that is counted, set by sentinel comments or a heading. */
+import { scanNote } from './scan';
 import {
-	FENCE_OPEN,
-	FRONTMATTER,
-	HTML_COMMENT,
-	OBSIDIAN_COMMENT,
+	SENTINEL,
 	type HeadingRegion,
+	type NoteSpan,
 	type RegionConfig,
 	type RegionMarkers,
 	type RegionResult,
@@ -20,12 +19,6 @@ import {
  * hashes; group 2 is the heading text.
  */
 const ATX_HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/;
-
-/** An inline code span: a run of backticks closed by an equal run. */
-const INLINE_CODE = /(`+)[^`\n]+\1/g;
-
-/** A word count sentinel comment. Group 1 is `start` or `end`. */
-const SENTINEL = /<!--\s*word\s+count\s+(start|end)\s*-->/gi;
 
 /******************************************************************************
  * Interfaces and Types
@@ -202,9 +195,8 @@ export function extractSentinelRegions(text: string): string[] {
  * @returns The headings with their levels, text, and line offsets.
  */
 function findHeadings(text: string): HeadingLine[] {
-	const masked = maskCode(text)
-		.replace(HTML_COMMENT, (comment) => blank(comment))
-		.replace(OBSIDIAN_COMMENT, (comment) => blank(comment));
+	const spans = scanNote(text);
+	const masked = maskSpans(maskCode(text, spans), spans.filter((span) => span.kind === 'comment' || span.kind === 'marker'));
 
 	const headings: HeadingLine[] = [];
 	let offset = 0;
@@ -256,7 +248,7 @@ function findSentinelSpans(source: string): SentinelSpan[] {
 	const spans: SentinelSpan[] = [];
 	let openAt = -1;
 
-	for (const match of maskCode(source).matchAll(SENTINEL)) {
+	for (const match of maskCode(source, scanNote(source)).matchAll(SENTINEL)) {
 		const index = match.index ?? 0;
 		if (match[1].toLowerCase() === 'start') {
 			if (openAt < 0) {
@@ -274,44 +266,45 @@ function findSentinelSpans(source: string): SentinelSpan[] {
 }
 
 /**
+ * Lists the frontmatter, fences and inline code among a note's spans, including
+ * those inside comments.
+ *
+ * @param spans - The spans.
+ * @returns The ones that hold no markers or headings.
+ */
+function codeSpans(spans: readonly NoteSpan[]): NoteSpan[] {
+	return spans.flatMap((span) => span.kind === 'code' || span.kind === 'fence' || span.kind === 'frontmatter'
+		? [span]
+		: codeSpans(span.children));
+}
+
+/**
  * Blanks out frontmatter, fenced code, and inline code without changing the
  * length of the text, so offsets found in the result index the original.
  *
  * @param text - The note text, with LF line endings.
+ * @param spans - The note's spans.
  * @returns The masked text.
  */
-function maskCode(text: string): string {
-	const frontmatter = FRONTMATTER.exec(text);
-	const head = frontmatter ? blank(frontmatter[0]) : '';
-	const rest = frontmatter ? text.slice(frontmatter[0].length) : text;
+function maskCode(text: string, spans: readonly NoteSpan[]): string {
+	return maskSpans(text, codeSpans(spans));
+}
 
-	const masked: string[] = [];
-	let fenceChar = '';
-	let fenceLength = 0;
-
-	for (const line of rest.split('\n')) {
-		if (fenceLength > 0) {
-			const trimmed = line.trim();
-			if (trimmed.length >= fenceLength && trimmed === fenceChar.repeat(trimmed.length)) {
-				fenceLength = 0;
-			}
-			masked.push(blank(line));
-			continue;
-		}
-
-		const open = FENCE_OPEN.exec(line);
-		const fence = open?.[1];
-		const info = open?.[2] ?? '';
-		if (fence !== undefined && !(fence.startsWith('`') && info.includes('`'))) {
-			fenceChar = fence.charAt(0);
-			fenceLength = fence.length;
-			masked.push(blank(line));
-			continue;
-		}
-
-		masked.push(line.replace(INLINE_CODE, (span) => blank(span)));
+/**
+ * Blanks out spans of a text, keeping its length and lines.
+ *
+ * @param text - The text.
+ * @param spans - The spans to blank, in order and not overlapping.
+ * @returns The masked text.
+ */
+function maskSpans(text: string, spans: readonly SourceRange[]): string {
+	let masked = '';
+	let cursor = 0;
+	for (const { from, to } of spans) {
+		masked += text.slice(cursor, from) + blank(text.slice(from, to));
+		cursor = to;
 	}
-	return head + masked.join('\n');
+	return masked + text.slice(cursor);
 }
 
 /**

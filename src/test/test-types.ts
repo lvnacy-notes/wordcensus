@@ -9,7 +9,7 @@ import type {
 } from '../types';
 
 /** Saved baselines that cannot be restored, each named for what is wrong with it. */
-export const MALFORMED_BASELINES: Readonly<Record<string, unknown>> = Object.freeze({ 'an entry that is not valid': { ...buildBaselines(1), '010': { words: 1 } }, 'not an object': 5 });
+export const MALFORMED_BASELINES: Readonly<Record<string, unknown>> = Object.freeze({ 'an entry that is not valid': { ...buildBaselines(1), '01000': { words: 1 } }, 'not an object': 5 });
 
 /** Every saved settings field set to a value of the wrong type. */
 export const MALFORMED_SETTINGS: Readonly<Record<string, unknown>> = Object.freeze({
@@ -17,9 +17,11 @@ export const MALFORMED_SETTINGS: Readonly<Record<string, unknown>> = Object.free
 	defaultCountdownMinutes: 'ten',
 	heading: 42,
 	includeCodeBlocks: 'yes',
+	includeComments: 'no',
 	includeEmbeds: null,
 	includeFootnotes: 1,
 	includeFormattingInCharacterCount: 'on',
+	includeInlineCode: 1,
 	includeSpacesInCharacterCount: 0,
 	keepTimerState: 'true',
 	pageUnit: 'pages',

@@ -14,6 +14,7 @@ import {
 	revealRanges,
 	visibleStretches
 } from './whitespace-model';
+import { findHostEditor } from '../obsidian/editor-extension';
 import {
 	GLYPH_ATTRIBUTE,
 	LINE_BREAK_GLYPH,
@@ -242,16 +243,4 @@ function buildMarks(glyph: string, classes: string): readonly Decoration[] {
  */
 function cellRanges(drawn: boolean, length: number): SourceRange[] {
 	return drawn ? [{ from: 0, to: length }] : [];
-}
-
-/**
- * Finds the editor that holds another, as a note's editor holds the editor of a
- * table cell.
- *
- * @param view - The editor to look around.
- * @returns The host editor, or `null` when `view` is not inside one.
- */
-function findHostEditor(view: EditorView): EditorView | null {
-	const element = view.dom.parentElement?.closest<HTMLElement>('.cm-editor') ?? null;
-	return element === null ? null : EditorView.findFromDOM(element);
 }

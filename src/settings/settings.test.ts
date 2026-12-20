@@ -75,9 +75,11 @@ describe('normalizeSettings', () => {
 			defaultCountdownMinutes: 45,
 			heading: 'Draft',
 			includeCodeBlocks: true,
+			includeComments: true,
 			includeEmbeds: true,
 			includeFootnotes: false,
 			includeFormattingInCharacterCount: true,
+			includeInlineCode: true,
 			includeSpacesInCharacterCount: true,
 			keepTimerState: true,
 			pageUnit: 'characters',
@@ -169,28 +171,28 @@ describe('normalizeSettings', () => {
 
 	it.each([
 		[
-			'wordsPerPage', 
-			'many', 
+			'wordsPerPage',
+			'many',
 			250
 		],
 		[
-			'wordsPerPage', 
-			Infinity, 
+			'wordsPerPage',
+			Infinity,
 			250
 		],
 		[
-			'wordsPerPage', 
-			NaN, 
+			'wordsPerPage',
+			NaN,
 			250
 		],
 		[
-			'charactersPerPage', 
-			null, 
+			'charactersPerPage',
+			null,
 			1500
 		],
 		[
-			'charactersPerPage', 
-			-Infinity, 
+			'charactersPerPage',
+			-Infinity,
 			1500
 		]
 	] as const)('uses the default for a %s of %s', (field, value, expected) => {
@@ -319,7 +321,7 @@ describe('timerFromData', () => {
 
 	it('restores a saved session with its baselines for every choice', () => {
 		const settings = buildSettings({ keepTimerState: true });
-		const baselines = buildBaselines(120, { '110': 700 });
+		const baselines = buildBaselines(120, { '11000': 700 });
 		const raw: unknown = JSON.parse(JSON.stringify({ timer: { mode: 'session', session: { binding: { baselines, path: 'Draft.md' } } } }));
 
 		const result = timerFromData(raw, settings);

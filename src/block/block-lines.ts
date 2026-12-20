@@ -39,10 +39,10 @@ const NOT_FOUND_MESSAGE = 'Region not found';
 
 /**
  * Builds a block's lines, one for each figure listed, in the order listed. A
- * block that lists nothing shows the word count and region. Only the word count
- * is in bold. A missing region
- * and an inactive session each take a single line. A session bound to another
- * note adds a link to it after the last session line.
+ * block that lists nothing shows the word count and region. Only the word
+ * count is in bold. A missing region and an inactive session each take a
+ * single line. A session bound to another note adds a link to it after the
+ * last session line.
  *
  * @param input - The block's count, its `display` list and the session.
  * @returns The lines to show.
@@ -146,13 +146,21 @@ function buildRegionLine(option: BlockDisplayOption, block: BlockCount): BlockLi
 	}
 	if (option === 'word-count') {
 		return buildLine(
-			formatAmount(count.words, 'word'),
+			formatAmount(
+				count.words,
+				'word',
+				block.selection?.words ?? null
+			),
 			summarize(block).detail,
 			true
 		);
 	}
 	const display = { ...settings, includeSpacesInCharacterCount: option === 'char-count-with-spaces' };
-	return buildLine(formatCharacters(chooseCharacters(count, display), display));
+	return buildLine(formatCharacters(
+		chooseCharacters(count, display),
+		display,
+		block.selection === null ? null : chooseCharacters(block.selection, display)
+	));
 }
 
 /**
@@ -201,9 +209,13 @@ function formatSessionFigure(option: BlockDisplayOption, session: BlockSession):
  * @returns The word total and the region.
  */
 function summarize(block: BlockCount): { detail: string; headline: string } {
-	return buildSummary(block.count, {
-		...block.settings,
-		showCharacters: false,
-		showPages: false
-	});
+	return buildSummary(
+		block.count,
+		{
+			...block.settings,
+			showCharacters: false,
+			showPages: false
+		},
+		block.selection
+	);
 }

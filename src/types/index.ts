@@ -4,6 +4,7 @@ export * from './counting';
 export * from './markdown-patterns';
 export * from './panel';
 export * from './runtime';
+export * from './selection';
 export * from './settings';
 export * from './status-bar';
 export * from './timer';

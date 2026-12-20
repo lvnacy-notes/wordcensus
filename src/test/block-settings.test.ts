@@ -15,7 +15,7 @@ import type { NoteText } from '../types';
 
 const T0 = 1_000_000;
 
-/** Three words of prose, then code (2 words), a footnote definition (2) and an embed (1). */
+/** Three words of prose, then code (2 words), a footnote definition (2), an embed (1), inline code (1) and a comment (1). */
 const START = [
 	'one two three[^1]',
 	'',
@@ -25,7 +25,11 @@ const START = [
 	'',
 	'![[embedded]]',
 	'',
-	'[^1]: foot note'
+	'[^1]: foot note',
+	'',
+	'`tick`',
+	'',
+	'%% aside %%'
 ].join('\n');
 
 /** Two words of prose written since the session started. */
@@ -63,6 +67,16 @@ describe('an include setting set in a block mid-session', () => {
 			'include-embeds: true',
 			'7',
 			'8'
+		],
+		[
+			'include-inline-code: true',
+			'7',
+			'8'
+		],
+		[
+			'include-comments: true',
+			'7',
+			'8'
 		]
 	])('%s changes Region words from %s to %s and leaves Words written alone', (line, before, after) => {
 		const saved = buildSettings();
@@ -82,7 +96,11 @@ describe('an include setting set in a block mid-session', () => {
 		const show = (text: string) => {
 			const note = describeNote(read(text), saved);
 			const block = buildBlockLines({
-				block: { count: note.count, settings: note.settings },
+				block: {
+					count: note.count,
+					selection: null,
+					settings: note.settings
+				},
 				display: ['session-words'],
 				session: {
 					count: note.count,
