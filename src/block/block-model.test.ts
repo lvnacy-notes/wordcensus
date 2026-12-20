@@ -4,17 +4,21 @@ import {
 	expect,
 	it
 } from 'vitest';
-import { 
-	countBlock, 
+import {
+	countBlock,
 	countSessionNote,
-	findBlockHeading, 
+	findBlockHeading,
 	findBlockSettings,
 	parseBlockSource,
 	usesSession,
 	watchedPaths
 } from './block-model';
 import { buildSettings } from '../test/fakes';
-import type { BlockOptions, NoteText } from '../types';
+import type {
+	BlockOptions,
+	NoteSelection,
+	NoteText
+} from '../types';
 
 const TEXT = [
 	'Intro words here.',
@@ -171,19 +175,21 @@ describe('parseBlockSource', () => {
 
 	describe('settings', () => {
 		it.each([
-			['include-code-blocks: true', { includeCodeBlocks: true }],
-			['include-footnotes: false', { includeFootnotes: false }],
-			['include-embeds: true', { includeEmbeds: true }],
-			['include-spaces-in-character-count: true', { includeSpacesInCharacterCount: true }],
-			['include-formatting-in-character-count: true', { includeFormattingInCharacterCount: true }],
-			['page-unit: characters', { pageUnit: 'characters' }],
-			['words-per-page: 300', { wordsPerPage: 300 }],
 			['characters-per-page: 1800', { charactersPerPage: 1800 }],
-			['show-status-bar: false', { showStatusBar: false }],
+			['include-code-blocks: true', { includeCodeBlocks: true }],
+			['include-comments: true', { includeComments: true }],
+			['include-embeds: true', { includeEmbeds: true }],
+			['include-footnotes: false', { includeFootnotes: false }],
+			['include-formatting: true', { includeFormattingInCharacterCount: true }],
+			['include-inline-code: true', { includeInlineCode: true }],
+			['include-spaces: true', { includeSpacesInCharacterCount: true }],
+			['page-unit: characters', { pageUnit: 'characters' }],
+			['reveal-whitespace: true', { revealWhitespace: true }],
 			['show-characters: true', { showCharacters: true }],
 			['show-pages: true', { showPages: true }],
-			['reveal-whitespace: true', { revealWhitespace: true }],
-			['whitespace-reveal-scope: note', { whitespaceRevealScope: 'note' }]
+			['show-status-bar: false', { showStatusBar: false }],
+			['whitespace-reveal-scope: note', { whitespaceRevealScope: 'note' }],
+			['words-per-page: 300', { wordsPerPage: 300 }]
 		])('reads %s', (line, expected) => {
 			expect(parseBlockSource(line).settings).toEqual(expected);
 		});
@@ -344,5 +350,76 @@ describe('watchedPaths', () => {
 			showsSession,
 			binding
 		)).toEqual(['here.md']);
+	});
+});
+
+describe('countBlock and the selection', () => {
+	/**
+	 * Builds a selection of the first `to` characters of the note.
+	 *
+	 * @param to - Where the selection ends.
+	 * @param path - The path of the note it is in.
+	 * @returns The selection.
+	 */
+	const selecting = (to: number, path = 'novel.md'): NoteSelection => ({
+		cell: null,
+		path,
+		ranges: [{ from: 0, to }]
+	});
+
+	it('counts a selection in the note\'s own region', () => {
+		const { selection } = countBlock(
+			buildNote(),
+			buildOptions(),
+			buildSettings(),
+			selecting(17)
+		);
+
+		expect(selection).toMatchObject({ words: 3 });
+	});
+
+	it('gives no selection count for a selection in another note', () => {
+		const { selection } = countBlock(
+			buildNote(),
+			buildOptions(),
+			buildSettings(),
+			selecting(17, 'other.md')
+		);
+
+		expect(selection).toBeNull();
+	});
+
+	it('clips the selection to the block\'s own heading', () => {
+		const { selection } = countBlock(
+			buildNote(),
+			buildOptions({ heading: 'Chapter 3' }),
+			buildSettings(),
+			selecting(TEXT.length)
+		);
+
+		expect(selection).toMatchObject({ words: 3 });
+	});
+
+	it('counts the selection with the block\'s own settings', () => {
+		const text = 'one `two three`';
+
+		const { selection } = countBlock(
+			buildNote({ text }),
+			buildOptions({ settings: { includeInlineCode: true } }),
+			buildSettings(),
+			selecting(text.length)
+		);
+
+		expect(selection).toMatchObject({ words: 3 });
+	});
+
+	it('gives no selection count without a selection', () => {
+		const { selection } = countBlock(
+			buildNote(),
+			buildOptions(),
+			buildSettings()
+		);
+
+		expect(selection).toBeNull();
 	});
 });

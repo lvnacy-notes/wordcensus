@@ -9,9 +9,12 @@ import {
 	countNote,
 	countsOf,
 	describeNote,
+	headingRanges,
+	regionRanges,
 	snapshotOf
 } from './note-count';
 import { buildSettings } from '../test/fakes';
+import type { SourceRange } from '../types';
 
 const NOTE = [
 	'Intro words here.',
@@ -238,6 +241,54 @@ describe('describeNote and block settings', () => {
 	});
 });
 
+describe('a region cut by something that opens outside it', () => {
+	const START = '<!-- word count start -->';
+	const END = '<!-- word count end -->';
+
+	it('leaves out the part of a comment that opened before the start marker, and counts what follows it', () => {
+		const text = `%%\n${ START }\none\n%%\ntwo three`;
+
+		const result = countNote(text, buildSettings());
+
+		expect(result.words).toBe(2);
+		expect(result.characters).toBe('two three'.length);
+	});
+
+	it('counts both parts of that comment when comments are included', () => {
+		const text = `%%\n${ START }\none\n%%\ntwo three`;
+
+		const result = countNote(text, buildSettings({ includeComments: true }));
+
+		expect(result.words).toBe(3);
+	});
+
+	it('gives nothing for a region wholly inside a comment', () => {
+		const text = `<!-- hidden\n${ START }\nignored`;
+
+		const result = countNote(`%%\n${ START }\none two\n${ END }\n%%`, buildSettings());
+		const unterminated = countNote(`%% never closed\n${ text }`, buildSettings());
+
+		expect(result.words).toBe(0);
+		expect(unterminated.words).toBe(0);
+	});
+
+	it('leaves out a comment that opened above the heading being counted', () => {
+		const result = countHeading(
+			'%%\n# Old\n%%\n# Draft\none %% two %% three',
+			buildSettings(),
+			'Draft'
+		);
+
+		expect(result.words).toBe(2);
+	});
+
+	it('reads CRLF text with the same ranges', () => {
+		const result = countNote(`x\r\n${ START }\r\none two\r\n${ END }\r\ny`, buildSettings());
+
+		expect(result.words).toBe(2);
+	});
+});
+
 describe('snapshotOf', () => {
 	it('keeps the include choice the figures were made with, and nothing else from the settings', () => {
 		const count = countNote('one two', buildSettings());
@@ -246,9 +297,122 @@ describe('snapshotOf', () => {
 
 		expect(result.include).toEqual({
 			includeCodeBlocks: false,
+			includeComments: false,
 			includeEmbeds: true,
-			includeFootnotes: true
+			includeFootnotes: true,
+			includeInlineCode: false
 		});
 		expect(result.counts?.words).toBe(2);
+	});
+});
+
+/**
+ * Cuts the text of each range out of a note.
+ *
+ * @param text - The note text.
+ * @param ranges - The ranges, or `null`.
+ * @returns The trimmed text of each range, or `null`.
+ */
+function slicesOf(text: string, ranges: SourceRange[] | null): string[] | null {
+	return ranges === null ? null : ranges.map((range) => text.slice(range.from, range.to).trim());
+}
+
+describe('regionRanges', () => {
+	it('gives the ranges between markers', () => {
+		const text = 'a <!-- word count start -->one two<!-- word count end --> b <!-- word count start -->three<!-- word count end --> c';
+
+		expect(slicesOf(text, regionRanges(text, buildSettings()))).toEqual(['one two', 'three']);
+	});
+
+	it('gives the section under the configured heading', () => {
+		expect(slicesOf(NOTE, regionRanges(NOTE, buildSettings({ heading: 'Draft' })))).toEqual(['one two three']);
+	});
+
+	it('gives the section under the note\'s own heading before the configured one', () => {
+		const ranges = regionRanges(
+			NOTE,
+			buildSettings({ heading: 'Draft' }),
+			'Other'
+		);
+
+		expect(slicesOf(NOTE, ranges)).toEqual(['four five']);
+	});
+
+	it('gives no ranges, not the whole note, when the heading is not in the note', () => {
+		expect(regionRanges(NOTE, buildSettings({ heading: 'Nowhere' }))).toBeNull();
+	});
+
+	it('gives the whole note when there is no marker and no heading', () => {
+		expect(regionRanges(NOTE, buildSettings())).toEqual([{ from: 0, to: NOTE.length }]);
+	});
+});
+
+describe('headingRanges', () => {
+	it('gives the section under the heading', () => {
+		expect(slicesOf(NOTE, headingRanges(NOTE, 'Other'))).toEqual(['four five']);
+	});
+
+	it('gives no ranges when the heading is not in the note', () => {
+		expect(headingRanges(NOTE, 'Nowhere')).toBeNull();
+	});
+});
+
+describe('describeNote and the selection', () => {
+	const selecting = (path: string, to: number): { 
+		cell: null; 
+		path: string; 
+		ranges: SourceRange[] 
+	} => ({
+		cell: null,
+		path,
+		ranges: [{ from: 0, to }]
+	});
+	const note = {
+		blockSettings: {},
+		headingOverride: null,
+		path: 'a.md',
+		text: 'one two three',
+		title: 'a'
+	};
+
+	it('counts the selection in the note against the region', () => {
+		const result = describeNote(
+			note,
+			buildSettings(),
+			selecting('a.md', 7)
+		);
+
+		expect(result.selection).toMatchObject({ words: 2 });
+		expect(result.count.words).toBe(3);
+	});
+
+	it('gives no selection count for a selection in another note', () => {
+		const result = describeNote(
+			note,
+			buildSettings(),
+			selecting('b.md', 7)
+		);
+
+		expect(result.selection).toBeNull();
+	});
+
+	it('gives no selection count when nothing is selected', () => {
+		expect(describeNote(note, buildSettings()).selection).toBeNull();
+	});
+
+	it('counts the selection with the settings the note\'s blocks set', () => {
+		const withCode = {
+			...note,
+			blockSettings: { includeInlineCode: true },
+			text: 'one `two three`'
+		};
+
+		const result = describeNote(
+			withCode,
+			buildSettings(),
+			selecting('a.md', withCode.text.length)
+		);
+
+		expect(result.selection).toMatchObject({ words: 3 });
 	});
 });

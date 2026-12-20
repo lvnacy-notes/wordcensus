@@ -565,12 +565,14 @@ function sessionBoundTo(path: string): TimerState {
 
 describe('characterBaseline', () => {
 	it('gives the figures taken with the include choices in effect', () => {
-		const binding = { baselines: buildBaselines(10, { '110': 20 }), path: 'a.md' };
+		const binding = { baselines: buildBaselines(10, { '11000': 20 }), path: 'a.md' };
 
 		const result = characterBaseline(binding, {
 			includeCodeBlocks: true,
+			includeComments: false,
 			includeEmbeds: false,
-			includeFootnotes: true
+			includeFootnotes: true,
+			includeInlineCode: false
 		});
 
 		expect(result?.characters).toBe(100);

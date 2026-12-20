@@ -12,6 +12,7 @@ import {
 } from '../timer/timer';
 import {
 	buildBaselines,
+	buildCounts,
 	buildNoteCount,
 	buildSettings
 } from '../test/fakes';
@@ -70,6 +71,7 @@ const MISSING = buildCount({
 function buildBlock(overrides: Partial<BlockCount> = {}): BlockCount {
 	return {
 		count: buildCount(),
+		selection: null,
 		settings: buildSettings(),
 		...overrides
 	};
@@ -219,21 +221,21 @@ describe('buildBlockLines', () => {
 
 		it.each([
 			[
-				false, 
-				false, 
-				'2000 characters', 
+				false,
+				false,
+				'2000 characters',
 				'2400 characters with spaces'
 			],
 			[
-				true, 
-				false, 
-				'2000 characters', 
+				true,
+				false,
+				'2000 characters',
 				'2400 characters with spaces'
 			],
 			[
-				false, 
-				true, 
-				'2200 characters with formatting', 
+				false,
+				true,
+				'2200 characters with formatting',
 				'2600 characters with spaces and formatting'
 			]
 		])('takes spaces from the option, not the setting (spaces %s, formatting %s)', (spaces, formatting, without, withSpaces) => {
@@ -292,23 +294,23 @@ describe('buildBlockLines', () => {
 
 		it.each([
 			[
-				false, 
-				false, 
+				false,
+				false,
 				'1600 characters this session'
 			],
 			[
-				true, 
-				false, 
+				true,
+				false,
 				'1900 characters with spaces this session'
 			],
 			[
-				false, 
-				true, 
+				false,
+				true,
 				'1600 characters with formatting this session'
 			],
 			[
-				true, 
-				true, 
+				true,
+				true,
 				'1900 characters with spaces and formatting this session'
 			]
 		])('counts session characters as the settings choose (spaces %s, formatting %s)', (spaces, formatting, expected) => {
@@ -320,7 +322,7 @@ describe('buildBlockLines', () => {
 		});
 
 		it('measures against the baseline taken with the include choices in effect', () => {
-			const binding = { baselines: buildBaselines(100, { '110': 300 }), path: 'novel.md' };
+			const binding = { baselines: buildBaselines(100, { '11000': 300 }), path: 'novel.md' };
 
 			const session = buildSession({ settings: buildSettings({ includeCodeBlocks: true }), timer: running(binding) });
 
@@ -418,5 +420,37 @@ describe('buildBlockLines', () => {
 			]);
 			expect(lines[3]?.link).toBe('novel.md');
 		});
+	});
+});
+
+describe('buildBlockLines and a selection', () => {
+	const block = buildBlock({ selection: buildCounts(12) });
+
+	it('sets the selected words against the count on the default line', () => {
+		const lines = buildBlockLines(buildInput({ block }));
+
+		expect(texts(lines)).toEqual(['12 of 412 words']);
+	});
+
+	it('sets the selection against the word line and each character line listed', () => {
+		const lines = buildBlockLines(buildInput({block,display: [
+			'word-count',
+			'char-count',
+			'char-count-with-spaces'
+		]}));
+
+		expect(texts(lines)).toEqual([
+			'12 of 412 words',
+			'48 of 2000 characters',
+			'60 of 2400 characters with spaces'
+		]);
+	});
+
+	it('leaves the page line on the region', () => {
+		const input = buildInput({ display: ['page-count'] });
+
+		const lines = buildBlockLines({ ...input, block });
+
+		expect(texts(lines)).toEqual(texts(buildBlockLines(input)));
 	});
 });

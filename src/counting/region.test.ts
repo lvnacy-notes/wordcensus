@@ -425,3 +425,29 @@ describe('region ranges', () => {
 		expect(result.ranges).toEqual([{ from: 0, to: 0 }]);
 	});
 });
+
+describe('markers and headings around comments and code', () => {
+	it('finds a marker that sits inside a comment', () => {
+		const result = extractRegion(`%%\n${ START }\n%%\nbody`);
+
+		expect(result.mode).toBe('sentinel');
+	});
+
+	it('finds a marker after a fence line inside a comment', () => {
+		const result = extractRegion(`%%\n\`\`\`\n\`\`\`\n%%\n${ START }\nbody`);
+
+		expect(result.mode).toBe('sentinel');
+	});
+
+	it('ignores a marker quoted in code inside a comment', () => {
+		const result = extractRegion(`%% write \`${ START }\` %%`);
+
+		expect(result.mode).toBe('note');
+	});
+
+	it('finds a heading after a comment marker quoted in inline code', () => {
+		const result = extractHeadingRegion('use `%%`\n# Draft\nbody', 'Draft');
+
+		expect(result?.text).toBe('\nbody');
+	});
+});

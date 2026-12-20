@@ -3,10 +3,11 @@
  * syntax and HTML tags removed, and in its formatted form, with them kept.
  * Imports nothing from Obsidian.
  */
+import { renderRange, scanNote } from './scan';
 import {
+	createTokens,
 	processFootnoteDefinitions,
-	splitFences,
-	stripFrontmatter
+	splitFences
 } from './segments';
 import {
 	AUTOLINK,
@@ -15,15 +16,16 @@ import {
 	CALLOUT,
 	EMBED_WIKILINK,
 	FOOTNOTE_REFERENCE,
-	HTML_COMMENT,
 	HTML_TAG,
 	INLINE_FOOTNOTE,
 	LINK_REFERENCE_DEFINITION,
-	OBSIDIAN_COMMENT,
+	MARKDOWN_LINK,
 	REFERENCE_LINK,
 	WIKILINK,
 	type CharacterCounts,
 	type CountOptions,
+	type NoteSpan,
+	type SourceRange,
 	type TextForm,
 	type TokenStore
 } from '../types';
@@ -70,48 +72,23 @@ const HORIZONTAL_RULE = /^[ \t]{0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t
 /** An HTML attribute that holds a URL. Group 1 is the name and `=`; group 2 is the quote. */
 const HTML_URL_ATTRIBUTE = /(\b(?:href|src|srcset|action|poster)\s*=\s*)(["'])[^"'\n]*\2/gi;
 
-/** An inline code span. Group 1 is the backtick run; group 2 is the code. */
-const INLINE_CODE = /(`+)((?:[^`\n]|(?!\1(?!`))`)+?)\1(?!`)/g;
-
-/**
- * An inline code span or a comment, whichever opens first, so that neither is
- * seen inside the other. Groups 1 and 2 are those of a code span.
- */
-const INLINE_CODE_OR_COMMENT = new RegExp([
-	INLINE_CODE.source,
-	HTML_COMMENT.source,
-	OBSIDIAN_COMMENT.source
-].join('|'), 'g');
-
 /** The last UTF-16 code unit that closes a surrogate pair. */
 const LAST_LOW_SURROGATE = 0xdfff;
 
 /** A leading bullet or number, with an optional task checkbox. */
 const LIST_MARKER = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+\[[^\]\n]\])?(?:[ \t]+|$)/gm;
 
-/** An inline Markdown link (`[label](url)`). Group 1 is the label. */
-const MARKDOWN_LINK = /\[([^\]\n]*)\]\((?:<[^>\n]*>|(?:[^()\n]|\([^()\n]*\))*)\)/g;
+/** Emphasis by a single marker, which stays on one line. */
+const SINGLE_EMPHASIS: readonly [RegExp, string][] = [[/\*(?![\s*])([^*\n]*[^\s*])\*/g, '$1'],[/(^|[^\p{L}\p{N}_])_(?![\s_])([^_\n]*[^\s_])_(?![\p{L}\p{N}_])/gu, '$1$2']];
 
 /** The code unit of a space. */
 const SPACE = 32;
-
-/** Emphasis by a single marker, which stays on one line. */
-const SINGLE_EMPHASIS: readonly [RegExp, string][] = [[/\*(?![\s*])([^*\n]*[^\s*])\*/g, '$1'],[/(^|[^\p{L}\p{N}_])_(?![\s_])([^_\n]*[^\s_])_(?![\p{L}\p{N}_])/gu, '$1$2']];
 
 /** A letter, number or underscore at the start of a text. */
 const STARTS_WITH_WORD = /^[\p{L}\p{N}_]/u;
 
 /** A table delimiter row, such as `| --- | :-: |`. */
 const TABLE_DELIMITER = /^[ \t]*(?=[^\n]*\|)\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
-
-/** A placeholder. Group 1 is its index. */
-const TOKEN = /﷐(\d+)﷑/g;
-
-/** Marks the start of a placeholder; a code point that is never part of a text. */
-const TOKEN_OPEN = '﷐';
-
-/** Marks the end of a placeholder. */
-const TOKEN_CLOSE = '﷑';
 
 /** A character that is not whitespace. */
 const VISIBLE = /\S/;
@@ -123,7 +100,7 @@ const VISIBLE = /\S/;
 /**
  * Cleans one prose segment into the text a form counts.
  *
- * @param prose - The prose, with LF line endings.
+ * @param prose - The prose, as `renderRange` writes it.
  * @param options - The counting options.
  * @param form - Whether syntax is removed or kept.
  * @returns The text to count.
@@ -131,22 +108,16 @@ const VISIBLE = /\S/;
 function cleanProse(
 	prose: string,
 	options: CountOptions,
-	form: TextForm
+	form: TextForm,
+	tokens: TokenStore
 ): string {
 	const { includeEmbeds, includeFootnotes } = options;
 	const plain = form === 'plain';
-	const tokens = createTokens();
 	/** Keeps what the form counts out of reach of the later rules. */
 	const keep = (plainText: string, formattedText: string): string => tokens.hold(plain ? plainText : formattedText);
 
-	let text = prose
-		.replace(INLINE_CODE_OR_COMMENT, (
-			match: string,
-			ticks: string | undefined,
-			code: string
-		) => ticks === undefined ? '' : keep(code, match));
-	text = processFootnoteDefinitions(
-		text,
+	let text = processFootnoteDefinitions(
+		prose,
 		includeFootnotes,
 		!plain
 	)
@@ -177,63 +148,47 @@ function cleanProse(
 		.replace(HTML_TAG, (tag: string) => keep('', tag.replace(HTML_URL_ATTRIBUTE, '$1$2$2')))
 		.replace(BARE_URL, '');
 
-	return tokens.restore(plain ? stripSyntax(text) : text);
+	return plain ? stripSyntax(text) : text;
 }
 
 /**
- * Counts the characters of a region in both forms.
+ * Counts the characters of a region of a note in both forms.
  *
- * @param text - The region text.
+ * @param text - The note text.
  * @param options - The counting options.
+ * @param ranges - The region's ranges in the text with LF line endings; the whole text when omitted.
+ * @param spans - The note's spans, when already found.
  * @returns The four character figures.
  */
-export function countCharacters(text: string, options: CountOptions): CharacterCounts {
-	const normalized = stripFrontmatter(text.replace(/\r\n?/g, '\n').replace(/[﷐﷑]/g, ''));
-	const plain: string[] = [];
-	const formatted: string[] = [];
-	for (const segment of splitFences(normalized)) {
-		if (segment.kind === 'prose') {
-			plain.push(cleanProse(
-				segment.text,
-				options,
-				'plain'
-			));
-			formatted.push(cleanProse(
-				segment.text,
-				options,
-				'formatted'
-			));
-		} else if (segment.kind === 'code' && options.includeCodeBlocks) {
-			plain.push(segment.text);
-			const [open, close] = segment.fences;
-			formatted.push([
-				open,
-				segment.text,
-				close ?? ''
-			].join('\n'));
-		}
-		// `wordcount` blocks are never counted.
-	}
-	const [characters, charactersNoSpaces] = measure(plain.join('\n'));
-	const [charactersFormatted, charactersFormattedNoSpaces] = measure(formatted.join('\n'));
+export function countCharacters(
+	text: string,
+	options: CountOptions,
+	ranges?: readonly SourceRange[],
+	spans?: readonly NoteSpan[]
+): CharacterCounts {
+	const source = text.replace(/\r\n?/g, '\n');
+	const region = ranges ?? [{ from: 0, to: source.length }];
+	const found = spans ?? scanNote(source);
+	const [characters, charactersNoSpaces] = measure(formText(
+		source,
+		found,
+		region,
+		options,
+		'plain'
+	));
+	const [charactersFormatted, charactersFormattedNoSpaces] = measure(formText(
+		source,
+		found,
+		region,
+		options,
+		'formatted'
+	));
 	return {
 		characters,
 		charactersFormatted,
 		charactersFormattedNoSpaces,
 		charactersNoSpaces
 	};
-}
-
-/**
- * Creates a store of text set aside behind placeholders.
- *
- * @returns The store.
- */
-function createTokens(): TokenStore {
-	const held: string[] = [];
-	const restore = (text: string): string => text.replace(TOKEN, (_match, index: string) => restore(held[Number(index)] ?? ''));
-	const hold = (value: string): string => `${ TOKEN_OPEN }${ held.push(value) - 1 }${ TOKEN_CLOSE }`;
-	return { hold, restore };
 }
 
 /**
@@ -246,6 +201,59 @@ function createTokens(): TokenStore {
 function displayText(inner: string): string {
 	const pipe = inner.indexOf('|');
 	return pipe >= 0 ? inner.slice(pipe + 1) : inner;
+}
+
+/**
+ * Builds the text one form counts for a region.
+ *
+ * @param source - The note text, with LF line endings.
+ * @param spans - The note's spans.
+ * @param ranges - The region's ranges.
+ * @param options - The counting options.
+ * @param form - Whether syntax is removed or kept.
+ * @returns The cleaned text.
+ */
+function formText(
+	source: string,
+	spans: readonly NoteSpan[],
+	ranges: readonly SourceRange[],
+	options: CountOptions,
+	form: TextForm
+): string {
+	const tokens = createTokens();
+	const region = ranges.map((range) => renderRange(
+		source,
+		spans,
+		range,
+		{
+			...options,
+			gap: '',
+			hold: tokens.hold,
+			keepBackticks: form === 'formatted',
+			keepMarkers: form === 'formatted'
+		}
+	)).join('\n');
+
+	const parts: string[] = [];
+	for (const segment of splitFences(region)) {
+		if (segment.kind === 'prose') {
+			parts.push(cleanProse(
+				segment.text,
+				options,
+				form,
+				tokens
+			));
+		} else if (segment.kind === 'code' && options.includeCodeBlocks) {
+			const [open, close] = segment.fences;
+			parts.push(form === 'plain' ? segment.text : [
+				open,
+				segment.text,
+				close ?? ''
+			].join('\n'));
+		}
+		// `wordcount` blocks are never counted.
+	}
+	return tokens.restore(parts.join('\n'));
 }
 
 /**

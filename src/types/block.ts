@@ -1,5 +1,11 @@
 /** @file Exported constants and interfaces of the `wordcount` code block. */
-import type { NoteCount, NoteText } from './counting';
+import type {
+	CountWithSettings,
+	NoteText,
+	SessionCount,
+	TextCounts
+} from './counting';
+import type { NoteSelection, SelectionHandler } from './selection';
 import type { Store, WordCensusSettings } from './settings';
 import type { TimerState } from './timer';
 
@@ -33,9 +39,11 @@ export type BlockDisplayOption = typeof BLOCK_DISPLAY_OPTIONS[number];
 type BlockSettingName =
 	| 'charactersPerPage'
 	| 'includeCodeBlocks'
+	| 'includeComments'
 	| 'includeEmbeds'
 	| 'includeFootnotes'
 	| 'includeFormattingInCharacterCount'
+	| 'includeInlineCode'
 	| 'includeSpacesInCharacterCount'
 	| 'pageUnit'
 	| 'revealWhitespace'
@@ -53,9 +61,9 @@ export type BlockSettings = Partial<Pick<WordCensusSettings, BlockSettingName>>;
  *****************************************************************************/
 
 /** A count, with the settings it was made with. */
-export interface BlockCount {
-	count: NoteCount;
-	settings: WordCensusSettings;
+export interface BlockCount extends CountWithSettings {
+	/** The figures of the active editor's selection inside the block's region. */
+	selection: TextCounts | null;
 }
 
 /** Shows a `wordcount` code block's count in a host element and keeps it current. */
@@ -72,11 +80,15 @@ export interface BlockControllerDeps {
 	/** Activates the note at `path` if it is open, or opens it in a new tab. */
 	openNote(path: string): void;
 	options: BlockOptions;
+	/** The active editor's selection, or null. */
+	readSelection(): NoteSelection | null;
 	/** The text of the note at `path`, for a session bound to it, or null when it cannot be read. */
 	readSessionText(path: string): Promise<NoteText | null>;
 	/** The text of the note the block sits in, or null when it cannot be read. */
 	readText(): Promise<NoteText | null>;
 	store: Store;
+	/** Calls `handler` whenever the selection changes. Returns the stop function. */
+	subscribeSelection(handler: SelectionHandler): () => void;
 	/** Calls `handler` after every timer tick and change. Returns the stop function. */
 	subscribeTimer(handler: () => void): () => void;
 	/** Calls `handler` whenever the note, its text or a setting changes. Returns the stop function. */
@@ -114,14 +126,10 @@ export interface BlockOptions {
 }
 
 /** The session as one block sees it. */
-export interface BlockSession {
-	/** The bound note's count, or null when the session has no note or it cannot be read. */
-	count: NoteCount | null;
+export interface BlockSession extends SessionCount {
 	/** The path of the note the block sits in. */
 	notePath: string;
 	now: number;
-	/** The settings the bound note is counted and shown with. */
-	settings: WordCensusSettings;
 	timer: TimerState;
 }
 

@@ -4,7 +4,8 @@ import type {
 	CharacterCounts,
 	DisplayOptions,
 	NoteCount,
-	PanelSummary
+	PanelSummary,
+	TextCounts
 } from '../types';
 
 /**
@@ -13,16 +14,25 @@ import type {
  *
  * @param count - The note's count, or `null` when no note is open.
  * @param display - The display settings.
+ * @param selection - The figures of the selection in the region, or `null` for none.
  * @returns The summary text to display.
  */
-export function buildSummary(count: NoteCount | null, display: DisplayOptions): PanelSummary {
+export function buildSummary(
+	count: NoteCount | null,
+	display: DisplayOptions,
+	selection: TextCounts | null = null
+): PanelSummary {
 	if (count === null) {
 		return { detail: '', headline: 'No note open' };
 	}
 	if (count.words === null) {
 		return { detail: `No heading “${ count.heading }” in this note`, headline: 'Region not found' };
 	}
-	const headline = formatHeadline(count, display);
+	const headline = formatHeadline(
+		count,
+		display,
+		selection
+	);
 	switch (count.mode) {
 		case 'sentinel':
 			return { detail: `Between markers (${ formatAmount(count.pairs, 'region') })`, headline };
@@ -69,10 +79,16 @@ export function estimateCountPages(count: NoteCount, display: DisplayOptions): n
  *
  * @param amount - The total, or `null` when it is unavailable.
  * @param noun - The singular noun.
- * @returns For example `1 page` or `12 pages`, with an em dash for an unavailable total.
+ * @param selected - The part of the total that is selected, or `null` for none.
+ * @returns For example `1 page`, `12 pages` or `3 of 12 pages`, with an em dash for an unavailable total.
  */
-export function formatAmount(amount: number | null, noun: string): string {
-	return `${ amount ?? '—' } ${ noun }${ amount === 1 ? '' : 's' }`;
+export function formatAmount(
+	amount: number | null,
+	noun: string,
+	selected: number | null = null
+): string {
+	const total = `${ amount ?? '—' } ${ noun }${ amount === 1 ? '' : 's' }`;
+	return selected === null ? total : `${ selected } of ${ total }`;
 }
 
 /**
@@ -80,13 +96,22 @@ export function formatAmount(amount: number | null, noun: string): string {
  *
  * @param characters - The number of characters, or `null` when it is unavailable.
  * @param display - The display settings.
- * @returns For example `812 characters with spaces`.
+ * @param selected - The part of the total that is selected, or `null` for none.
+ * @returns For example `812 characters with spaces` or `85 of 812 characters`.
  */
-export function formatCharacters(characters: number | null, display: DisplayOptions): string {
+export function formatCharacters(
+	characters: number | null,
+	display: DisplayOptions,
+	selected: number | null = null
+): string {
 	const spaces = display.includeSpacesInCharacterCount ? 'spaces' : '';
 	const formatting = display.includeFormattingInCharacterCount ? 'formatting' : '';
 	const extras = [spaces, formatting].filter(Boolean).join(' and ');
-	const label = formatAmount(characters, 'character');
+	const label = formatAmount(
+		characters,
+		'character',
+		selected
+	);
 	return extras === '' ? label : `${ label } with ${ extras }`;
 }
 
@@ -95,18 +120,31 @@ export function formatCharacters(characters: number | null, display: DisplayOpti
  *
  * @param count - The note's count, with its region found.
  * @param display - The display settings.
- * @returns For example `142 words · 812 characters · 1 page`.
+ * @param selection - The figures of the selection in the region, or `null` for none.
+ * @returns For example `142 words · 812 characters · 1 page`, or `12 of 142 words · 85 of 812 characters · 1 page`.
  */
-function formatHeadline(count: NoteCount, display: DisplayOptions): string {
+function formatHeadline(
+	count: NoteCount,
+	display: DisplayOptions,
+	selection: TextCounts | null
+): string {
 	const { words } = count;
 	const characters = chooseCharacters(count, display);
 	const pages = estimateCountPages(count, display);
 	const figures: string[] = [];
 	if (words !== null) {
-		figures.push(formatAmount(words, 'word'));
+		figures.push(formatAmount(
+			words,
+			'word',
+			selection?.words ?? null
+		));
 	}
 	if (display.showCharacters && characters !== null) {
-		figures.push(formatCharacters(characters, display));
+		figures.push(formatCharacters(
+			characters,
+			display,
+			selection === null ? null : chooseCharacters(selection, display)
+		));
 	}
 	if (display.showPages && pages !== null) {
 		figures.push(formatAmount(pages, 'page'));

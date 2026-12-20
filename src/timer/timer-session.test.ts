@@ -89,7 +89,7 @@ describe('sessionStats with a missing region at the start', () => {
 });
 
 describe('sessionStats with baselines for every choice', () => {
-	const BASELINES = buildBaselines(100, { '110': 600 });
+	const BASELINES = buildBaselines(100, { '11000': 600 });
 
 	/**
 	 * A session that started with `BASELINES`.
@@ -111,8 +111,10 @@ describe('sessionStats with baselines for every choice', () => {
 			640,
 			{
 				includeCodeBlocks: true,
+				includeComments: false,
 				includeEmbeds: false,
-				includeFootnotes: true
+				includeFootnotes: true,
+				includeInlineCode: false
 			}
 		);
 
@@ -150,8 +152,10 @@ describe('sessionStats with baselines for every choice', () => {
 			130,
 			{
 				includeCodeBlocks: true,
+				includeComments: false,
 				includeEmbeds: true,
-				includeFootnotes: false
+				includeFootnotes: false,
+				includeInlineCode: false
 			}
 		);
 
@@ -161,7 +165,7 @@ describe('sessionStats with baselines for every choice', () => {
 
 describe('restoring a session', () => {
 	it('keeps its baselines for every choice', () => {
-		const stored = { binding: { baselines: buildBaselines(100, { '110': 600 }), path: 'Draft.md' } };
+		const stored = { binding: { baselines: buildBaselines(100, { '11000': 600 }), path: 'Draft.md' } };
 
 		const result = restoreSession(JSON.parse(JSON.stringify(stored)));
 
@@ -201,7 +205,7 @@ describe('restoring a session', () => {
 	});
 
 	it('drops a binding with neither valid baselines nor a valid word baseline', () => {
-		const result = restoreSession({ binding: { baselines: { '010': null }, path: 'Draft.md' } });
+		const result = restoreSession({ binding: { baselines: { '01000': null }, path: 'Draft.md' } });
 
 		expect(result.binding).toBeNull();
 	});

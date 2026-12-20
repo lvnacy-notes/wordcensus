@@ -11,6 +11,7 @@ import {
 } from '../block/block-model';
 import type {
 	NoteWatcher,
+	SelectionState,
 	Store,
 	TimerDriver
 } from '../types';
@@ -26,13 +27,15 @@ import type {
  * @param store - The settings store supplying the counting options.
  * @param watcher - The shared note watcher.
  * @param driver - The timer driver, for blocks that show the session.
+ * @param selections - The active editor's selection, for blocks that show it.
  * @returns The Markdown code block processor.
  */
 export function buildProcessor(
 	app: App,
 	store: Store,
 	watcher: NoteWatcher,
-	driver: TimerDriver
+	driver: TimerDriver,
+	selections: SelectionState
 ): (
 	source: string,
 	el: HTMLElement,
@@ -53,9 +56,11 @@ export function buildProcessor(
 				});
 			},
 			options,
+			readSelection: () => selections.current(),
 			readSessionText: (path) => readNoteText(app, path),
 			readText: () => readNoteText(app, ctx.sourcePath),
 			store,
+			subscribeSelection: (handler) => selections.subscribe(handler),
 			subscribeTimer: (handler) => driver.subscribe(handler),
 			// Watches the note the block sits in, and the session's note when the block shows it.
 			watchNotes: (handler) => watcher.watch(handler, { paths: () => watchedPaths(

@@ -80,6 +80,16 @@ export class WordCensusSettingTab extends PluginSettingTab {
 				control: { type: 'toggle', key: 'includeCodeBlocks' }
 			},
 			{
+				name: 'Include inline code',
+				desc: 'Count the code in inline code spans.',
+				control: { type: 'toggle', key: 'includeInlineCode' }
+			},
+			{
+				name: 'Include comments',
+				desc: 'Count the text of HTML and %% comments. Start and end markers are never counted.',
+				control: { type: 'toggle', key: 'includeComments' }
+			},
+			{
 				name: 'Include footnotes',
 				desc: 'Count the text of footnote definitions.',
 				control: { type: 'toggle', key: 'includeFootnotes' }
@@ -119,7 +129,7 @@ export class WordCensusSettingTab extends PluginSettingTab {
 					},
 					{
 						name: 'Show character count',
-						desc: 'Show characters in the status bar and sidebar panel. Frontmatter, comments, link URLs, link reference definitions, wordcount blocks and whatever the counting settings exclude are never counted. A run of whitespace counts as one space, leading and trailing whitespace is dropped, and an emoji is one character.',
+						desc: 'Show characters in the status bar and sidebar panel. Frontmatter, link URLs, link reference definitions, wordcount blocks and whatever the counting settings exclude are never counted. A run of whitespace counts as one space, leading and trailing whitespace is dropped, and an emoji is one character.',
 						control: { type: 'toggle', key: 'showCharacters' }
 					},
 					{

@@ -25,7 +25,11 @@ export function createStatusBarController(deps: StatusBarControllerDeps): Status
 		}
 		// A block can turn the item on or off for its note, so the note is read first.
 		const content = note?.settings.showStatusBar === true
-			? buildStatusContent(note.count, note.settings)
+			? buildStatusContent(
+				note.count,
+				note.settings,
+				note.selection
+			)
 			: null;
 		if (content === null) {
 			deps.display.hide();

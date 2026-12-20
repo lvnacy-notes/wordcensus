@@ -20,16 +20,34 @@ import {
 import type {
 	BlockController,
 	BlockOptions,
+	NoteSelection,
 	NoteText,
+	SelectionHandler,
 	Store,
 	WordCensusSettings
 } from '../types';
+
+const hosts: HTMLElement[] = [];
+
+const TEXT = [
+	'Intro words here.',
+	'',
+	'# Chapter 3',
+	'one two three'
+].join('\n');
+
+interface SelectionWatcher {
+	handler: SelectionHandler;
+	stopped: boolean;
+}
 
 interface Setup {
 	controller: BlockController;
 	host: HTMLElement;
 	/** The paths of the session notes read. */
 	reads: string[];
+	/** The selection subscribers. */
+	selections: SelectionWatcher[];
 	state: SetupState;
 	store: Store;
 	/** The timer subscribers. */
@@ -42,6 +60,8 @@ interface SetupState {
 	/** While set, reads capture the note now but finish only when this resolves. */
 	gate: Promise<void> | null;
 	note: NoteText | null;
+	/** The active editor's selection. */
+	selection: NoteSelection | null;
 	/** The session's note, as read by its path. */
 	sessionNote: NoteText | null;
 }
@@ -50,15 +70,6 @@ interface Watcher {
 	handler: () => void;
 	stopped: boolean;
 }
-
-const hosts: HTMLElement[] = [];
-
-const TEXT = [
-	'Intro words here.',
-	'',
-	'# Chapter 3',
-	'one two three'
-].join('\n');
 
 /**
  * Builds a note for a test.
@@ -118,10 +129,12 @@ async function buildSetup(options: Partial<BlockOptions> = {}, settings: WordCen
 	const state: SetupState = {
 		gate: null,
 		note: buildNote(),
+		selection: null,
 		sessionNote: null
 	};
 	const opened: string[] = [];
 	const reads: string[] = [];
+	const selections: SelectionWatcher[] = [];
 	const timers: Watcher[] = [];
 	const watchers: Watcher[] = [];
 	const controller = createBlockController({
@@ -133,6 +146,7 @@ async function buildSetup(options: Partial<BlockOptions> = {}, settings: WordCen
 			settings: {},
 			...options
 		},
+		readSelection: () => state.selection,
 		readSessionText: (path) => {
 			reads.push(path);
 			return Promise.resolve(state.sessionNote);
@@ -143,6 +157,13 @@ async function buildSetup(options: Partial<BlockOptions> = {}, settings: WordCen
 			return note;
 		},
 		store,
+		subscribeSelection: (handler) => {
+			const watcher: SelectionWatcher = { handler, stopped: false };
+			selections.push(watcher);
+			return () => {
+				watcher.stopped = true;
+			};
+		},
 		subscribeTimer: (handler) => subscribe(timers, handler),
 		watchNotes: (handler) => subscribe(watchers, handler)
 	});
@@ -155,6 +176,7 @@ async function buildSetup(options: Partial<BlockOptions> = {}, settings: WordCen
 		host,
 		opened,
 		reads,
+		selections,
 		state,
 		store,
 		timers,
@@ -265,6 +287,81 @@ describe('createBlockController', () => {
 		expect(text(host, '.wordcensus-block-count')).toBe('2 words');
 	});
 
+	describe('selection', () => {
+		const inNote: NoteSelection = {
+			cell: null,
+			path: 'novel.md',
+			ranges: [{ from: 0, to: 17 }]
+		};
+
+		it('shows the selection in its note against the count', async () => {
+			const {
+				controller,
+				host,
+				state
+			} = await buildSetup();
+			state.selection = inNote;
+
+			controller.open(host);
+			await flush();
+
+			expect(text(host, '.wordcensus-block-count')).toBe('3 of 8 words');
+		});
+
+		it('follows a selection made in its note', async () => {
+			const {
+				controller,
+				host,
+				selections,
+				state
+			} = await buildSetup();
+			controller.open(host);
+			await flush();
+
+			state.selection = inNote;
+			selections[0]?.handler(inNote);
+			await flush();
+
+			expect(text(host, '.wordcensus-block-count')).toBe('3 of 8 words');
+		});
+
+		it('does not read again for a selection in another note', async () => {
+			const {
+				controller,
+				host,
+				selections,
+				state
+			} = await buildSetup();
+			controller.open(host);
+			await flush();
+
+			state.note = buildNote('one two');
+			selections[0]?.handler({ ...inNote, path: 'other.md' });
+			await flush();
+
+			expect(text(host, '.wordcensus-block-count')).toBe('8 words');
+		});
+
+		it('reads again when a selection it showed is gone', async () => {
+			const {
+				controller,
+				host,
+				selections,
+				state
+			} = await buildSetup();
+			state.selection = inNote;
+			controller.open(host);
+			await flush();
+
+			state.selection = null;
+			state.note = buildNote('one two');
+			selections[0]?.handler(null);
+			await flush();
+
+			expect(text(host, '.wordcensus-block-count')).toBe('2 words');
+		});
+	});
+
 	describe('lifecycle', () => {
 		it('stops watching and removes the count when closed', async () => {
 			const {
@@ -279,6 +376,21 @@ describe('createBlockController', () => {
 
 			expect(watchers[0]?.stopped).toBe(true);
 			expect(host.querySelector('.wordcensus-block')).toBeNull();
+		});
+
+		it('stops following the selection when closed, and leaves one subscription after reopening', async () => {
+			const {
+				controller,
+				host,
+				selections
+			} = await buildSetup();
+			controller.open(host);
+
+			controller.close();
+			controller.open(host);
+
+			expect(selections[0]?.stopped).toBe(true);
+			expect(selections.filter((watcher) => !watcher.stopped)).toHaveLength(1);
 		});
 
 		it('leaves exactly one watcher and one count after closing and reopening', async () => {

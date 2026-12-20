@@ -1,6 +1,12 @@
 /** @file Pure logic for a `wordcount` code block: parsing its source and counting notes for it. */
-import { countHeading, countNote } from '../counting/note-count';
+import {
+	countHeading,
+	countNote,
+	headingRanges,
+	regionRanges
+} from '../counting/note-count';
 import { splitFences } from '../counting/segments';
+import { countSelection } from '../selection/selection-model';
 import {
 	BLOCK_DISPLAY_OPTIONS,
 	FRONTMATTER,
@@ -9,6 +15,7 @@ import {
 	type BlockOptions,
 	type BlockSettings,
 	type NoteCount,
+	type NoteSelection,
 	type NoteText,
 	type SessionBinding,
 	type WordCensusSettings
@@ -27,17 +34,16 @@ const LIST_ITEM = /^\s*-(.*)$/;
 /** Matches a `name: value` line and captures both parts. */
 const PROPERTY_LINE = /^\s*([a-z][a-z-]*)\s*:(.*)$/i;
 
-/** Matches a value wrapped in a matching pair of single or double quotes. */
-const SURROUNDING_QUOTES = /^(["'])(.*)\1$/;
-
 /** Reads each setting a block can set, from its lower-cased value. Gives `null` for an invalid value. */
 const SETTING_READERS: ReadonlyMap<string, (value: string) => BlockSettings | null> = new Map([
 	['characters-per-page', (value) => readSize('charactersPerPage', value)],
 	['include-code-blocks', (value) => readToggle('includeCodeBlocks', value)],
+	['include-comments', (value) => readToggle('includeComments', value)],
 	['include-embeds', (value) => readToggle('includeEmbeds', value)],
 	['include-footnotes', (value) => readToggle('includeFootnotes', value)],
-	['include-formatting-in-character-count', (value) => readToggle('includeFormattingInCharacterCount', value)],
-	['include-spaces-in-character-count', (value) => readToggle('includeSpacesInCharacterCount', value)],
+	['include-formatting', (value) => readToggle('includeFormattingInCharacterCount', value)],
+	['include-inline-code', (value) => readToggle('includeInlineCode', value)],
+	['include-spaces', (value) => readToggle('includeSpacesInCharacterCount', value)],
 	['page-unit', (value) => value === 'words' || value === 'characters' ? { pageUnit: value } : null],
 	['reveal-whitespace', (value) => readToggle('revealWhitespace', value)],
 	['show-characters', (value) => readToggle('showCharacters', value)],
@@ -46,6 +52,9 @@ const SETTING_READERS: ReadonlyMap<string, (value: string) => BlockSettings | nu
 	['whitespace-reveal-scope', (value) => value === 'region' || value === 'note' ? { whitespaceRevealScope: value } : null],
 	['words-per-page', (value) => readSize('wordsPerPage', value)]
 ]);
+
+/** Matches a value wrapped in a matching pair of single or double quotes. */
+const SURROUNDING_QUOTES = /^(["'])(.*)\1$/;
 
 /******************************************************************************
  * Interfaces and Types
@@ -80,12 +89,14 @@ function blockSources(text: string): string[] {
  * @param note - The note text, heading override and block settings.
  * @param options - The block's parsed options.
  * @param saved - The saved settings.
- * @returns The count for the block, with the settings it was made with.
+ * @param selection - The active editor's selection, counted when it is in this note.
+ * @returns The count for the block, with its selection count and the settings it was made with.
  */
 export function countBlock(
 	note: NoteText,
 	options: BlockOptions,
-	saved: WordCensusSettings
+	saved: WordCensusSettings,
+	selection: NoteSelection | null = null
 ): BlockCount {
 	const settings = {
 		...saved,
@@ -103,7 +114,24 @@ export function countBlock(
 			settings,
 			options.heading
 		);
-	return { count, settings };
+	return {
+		count,
+		selection: selection?.path === note.path
+			? countSelection(
+				selection,
+				note.text,
+				options.heading === null
+					? regionRanges(
+						note.text,
+						settings,
+						note.headingOverride
+					)
+					: headingRanges(note.text, options.heading),
+				settings
+			)
+			: null,
+		settings
+	};
 }
 
 /**
@@ -253,6 +281,16 @@ function unquote(raw: string): string {
 }
 
 /**
+ * Says whether a `display` list asks for a session figure.
+ *
+ * @param display - The list.
+ * @returns `true` when the block needs the timer.
+ */
+export function usesSession(display: readonly BlockDisplayOption[]): boolean {
+	return display.some((option) => option.startsWith('session-'));
+}
+
+/**
  * Gets the notes a block follows: the note it sits in, and the session's note
  * when the block shows the session.
  *
@@ -267,14 +305,4 @@ export function watchedPaths(
 	binding: SessionBinding | null
 ): string[] {
 	return showsSession && binding !== null ? [sourcePath, binding.path] : [sourcePath];
-}
-
-/**
- * Says whether a `display` list asks for a session figure.
- *
- * @param display - The list.
- * @returns `true` when the block needs the timer.
- */
-export function usesSession(display: readonly BlockDisplayOption[]): boolean {
-	return display.some((option) => option.startsWith('session-'));
 }

@@ -6,15 +6,19 @@ import {
 	type Plugin
 } from 'obsidian';
 import { buildInvokeCommand as buildOpenPanelCommand } from './commands/open-panel';
+import { buildEndCommand } from './commands/add-region-end';
+import { buildStartCommand } from './commands/add-region-start';
 import { buildInvokeCommand as buildToggleWhitespaceCommand } from './commands/toggle-whitespace';
 import { buildEditorExtension } from './obsidian/editor-extension';
 import { readBaselines, readNote } from './obsidian/note-source';
 import { buildProcessor } from './obsidian/processor';
+import { startSelectionTracking } from './obsidian/selection-source';
 import { WordCensusSettingTab } from './obsidian/SettingsTab';
 import { buildStatusBar } from './obsidian/status-bar';
 import { WordCensusView } from './obsidian/View';
 import { buildWatcherSources } from './obsidian/watcher-sources';
 import { createPanelController } from './panel/panel-controller';
+import { createSelectionState } from './selection/selection-state';
 import { createStore } from './settings/store';
 import { createSessionTracker } from './timer/session-tracker';
 import { createTimerDriver } from './timer/timer-driver';
@@ -27,6 +31,7 @@ import {
 	type PanelController,
 	type Runtime,
 	type SessionBaselines,
+	type SelectionState,
 	type SessionTracker,
 	type StatusBarController,
 	type Store,
@@ -59,6 +64,7 @@ function boundPaths(store: Store): string[] {
  * @param watcher - The shared note watcher.
  * @param read - Counts the note at a path, or the active note when omitted.
  * @param baselines - Counts the note at a path every way, for a session starting on it.
+ * @param selections - The active editor's selection.
  * @returns The panel controller.
  */
 function buildController(
@@ -66,7 +72,8 @@ function buildController(
 	driver: TimerDriver,
 	watcher: NoteWatcher,
 	read: ReadNote,
-	baselines: ReadBaselines
+	baselines: ReadBaselines,
+	selections: SelectionState
 ): PanelController {
 	return createPanelController({
 		driver,
@@ -74,8 +81,15 @@ function buildController(
 		readBaselines: baselines,
 		readNote: read,
 		store,
-		// Watches the active note and the session's note.
-		watchNotes: (handler) => watcher.watch(handler, { active: true, paths: () => boundPaths(store) })
+		// Watches the active note, the session's note and the selection.
+		watchNotes: (handler) => {
+			const stopNotes = watcher.watch(handler, { active: true, paths: () => boundPaths(store) });
+			const stopSelection = selections.subscribe(handler);
+			return () => {
+				stopNotes();
+				stopSelection();
+			};
+		}
 	});
 }
 
@@ -137,6 +151,9 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 
 	// One watcher serves the panel, the status bar, every block, and the session.
 	const watcher = createNoteWatcher(buildWatcherSources(plugin.app, store));
+	// The selection of the active editor serves the panel, the status bar, and every block.
+	const selections = createSelectionState();
+	startSelectionTracking(plugin, selections);
 	/**
 	 * Counts a note.
 	 *
@@ -146,7 +163,9 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 	const read: ReadNote = (path) => readNote(
 		plugin.app,
 		store,
-		path
+		path,
+		// Only the active note has a selection.
+		path === undefined ? selections.current() : null
 	);
 	/**
 	 * Counts a note every way, as a session needs at its start.
@@ -180,24 +199,29 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
 		driver,
 		watcher,
 		read,
-		baselines
+		baselines,
+		selections
 	)));
 	plugin.registerMarkdownCodeBlockProcessor(BLOCK_LANGUAGE, buildProcessor(
 		plugin.app,
 		store,
 		watcher,
-		driver
+		driver,
+		selections
 	));
 	plugin.registerEditorExtension(buildEditorExtension(plugin.app, store));
 	// Redraws open editors by the new settings.
 	plugin.register(store.subscribe(() => plugin.app.workspace.updateOptions()));
 	plugin.addCommand(buildOpenPanelCommand(plugin.app));
 	plugin.addCommand(buildToggleWhitespaceCommand(store));
+	plugin.addCommand(buildStartCommand());
+	plugin.addCommand(buildEndCommand());
 	const statusBar = startStatusBar(
 		plugin,
 		store,
 		watcher,
-		() => read()
+		() => read(),
+		selections
 	);
 	plugin.addSettingTab(new WordCensusSettingTab(
 		plugin.app,
@@ -221,13 +245,15 @@ export async function startRuntime(plugin: Plugin): Promise<Runtime> {
  * @param store - The settings and timer store.
  * @param watcher - The shared note watcher.
  * @param readActiveNote - Counts the active note.
+ * @param selections - The active editor's selection.
  * @returns The started controller, or `null` on mobile.
  */
 function startStatusBar(
 	plugin: Plugin,
 	store: Store,
 	watcher: NoteWatcher,
-	readActiveNote: () => Promise<NoteInfo | null>
+	readActiveNote: () => Promise<NoteInfo | null>,
+	selections: SelectionState
 ): StatusBarController | null {
 	if (Platform.isMobile) {
 		return null;
@@ -236,7 +262,8 @@ function startStatusBar(
 		plugin,
 		store,
 		watcher,
-		readActiveNote
+		readActiveNote,
+		selections
 	);
 	statusBar.start();
 	return statusBar;

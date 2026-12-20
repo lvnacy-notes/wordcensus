@@ -1,9 +1,10 @@
 /** @file Pure counting of a region's words and characters. */
 import { countCharacters } from './characters';
+import { renderRange, scanNote } from './scan';
 import {
+	createTokens,
 	processFootnoteDefinitions,
-	splitFences,
-	stripFrontmatter
+	splitFences
 } from './segments';
 import {
 	AUTOLINK,
@@ -13,14 +14,14 @@ import {
 	DEFAULT_COUNT_OPTIONS,
 	EMBED_WIKILINK,
 	FOOTNOTE_REFERENCE,
-	HTML_COMMENT,
 	HTML_TAG,
 	INLINE_FOOTNOTE,
 	LINK_REFERENCE_DEFINITION,
-	OBSIDIAN_COMMENT,
+	MARKDOWN_LINK,
 	REFERENCE_LINK,
 	WIKILINK,
 	type CountOptions,
+	type SourceRange,
 	type TextCounts,
 	type WordSegmenter
 } from '../types';
@@ -51,9 +52,6 @@ const NON_SPACED_SPLIT = new RegExp(`[${ NON_SPACED_SCRIPTS }]|[^${ NON_SPACED_S
 
 /** An image embed (`![alt](url)`). Group 1 is the alt text. */
 const EMBED_IMAGE = /!\[([^\]\n]*)\]\((?:<[^>\n]*>|[^)\n]*)\)/g;
-
-/** An inline Markdown link (`[label](url)`). Group 1 is the label. */
-const MARKDOWN_LINK = /\[([^\]\n]*)\]\((?:<[^>\n]*>|[^)\n]*)\)/g;
 
 /** A bare `http`, `ftp`, or `www` URL. */
 const BARE_URL = /\b(?:https?:\/\/|ftp:\/\/|www\.)\S+/gi;
@@ -106,23 +104,41 @@ function countChunk(chunk: string, segmenter: WordSegmenter | null): number {
 }
 
 /**
- * Counts the words and characters of `text` in one call.
+ * Counts the words and characters of a region of a note. Comments, inline code
+ * and fences are worked out from the whole note, so a comment or code span that
+ * starts outside the region still holds what it covers inside it.
  *
- * @param text - The region text to count.
+ * @param source - The note text, with LF line endings.
+ * @param ranges - The region's ranges in `source`, in order.
  * @param options - Counting options; unspecified options use `DEFAULT_COUNT_OPTIONS`.
  * @param segmenter - The word segmenter. Defaults to the platform's `Intl.Segmenter`; `null` forces the per-character fallback for non-spaced scripts.
  * @returns The words and the four character figures.
  */
-export function countText(
-	text: string,
+export function countRanges(
+	source: string,
+	ranges: readonly SourceRange[],
 	options: Partial<CountOptions> = {},
 	segmenter: WordSegmenter | null = getDefaultSegmenter()
 ): TextCounts {
 	const resolved: CountOptions = { ...DEFAULT_COUNT_OPTIONS, ...options };
-	const normalized = stripFrontmatter(text.replace(/\r\n?/g, '\n'));
+	const spans = scanNote(source);
+	const tokens = createTokens();
+	const region = ranges.map((range) => renderRange(
+		source,
+		spans,
+		range,
+		{
+			...resolved,
+			gap: ' ',
+			hold: tokens.hold,
+			// A backtick is never a word, and it can end one.
+			keepBackticks: true,
+			keepMarkers: false
+		}
+	)).join('\n');
 
 	const parts: string[] = [];
-	for (const segment of splitFences(normalized)) {
+	for (const segment of splitFences(region)) {
 		if (segment.kind === 'prose') {
 			parts.push(stripProse(segment.text, resolved));
 		} else if (segment.kind === 'code' && resolved.includeCodeBlocks) {
@@ -132,12 +148,40 @@ export function countText(
 	}
 
 	let words = 0;
-	for (const chunk of parts.join('\n').split(/\s+/)) {
+	for (const chunk of tokens.restore(parts.join('\n')).split(/\s+/)) {
 		if (chunk !== '') {
 			words += countChunk(chunk, segmenter);
 		}
 	}
-	return { words, ...countCharacters(text, resolved) };
+	const characters = countCharacters(
+		source,
+		resolved,
+		ranges,
+		spans
+	);
+	return { words, ...characters };
+}
+
+/**
+ * Counts the words and characters of `text` in one call.
+ *
+ * @param text - The text to count, as a whole note.
+ * @param options - Counting options; unspecified options use `DEFAULT_COUNT_OPTIONS`.
+ * @param segmenter - The word segmenter. Defaults to the platform's `Intl.Segmenter`; `null` forces the per-character fallback for non-spaced scripts.
+ * @returns The words and the four character figures.
+ */
+export function countText(
+	text: string,
+	options: Partial<CountOptions> = {},
+	segmenter: WordSegmenter | null = getDefaultSegmenter()
+): TextCounts {
+	const source = text.replace(/\r\n?/g, '\n');
+	return countRanges(
+		source,
+		[{ from: 0, to: source.length }],
+		options,
+		segmenter
+	);
 }
 
 /**
@@ -184,11 +228,7 @@ function getDefaultSegmenter(): WordSegmenter | null {
 function stripProse(text: string, options: CountOptions): string {
 	const { includeFootnotes, includeEmbeds } = options;
 
-	let result = text
-		.replace(HTML_COMMENT, ' ')
-		.replace(OBSIDIAN_COMMENT, ' ');
-
-	result = processFootnoteDefinitions(result, includeFootnotes)
+	let result = processFootnoteDefinitions(text, includeFootnotes)
 		.replace(LINK_REFERENCE_DEFINITION, ' ')
 		.replace(INLINE_FOOTNOTE, (_match, inner: string) => includeFootnotes ? ` ${ inner } ` : ' ')
 		.replace(FOOTNOTE_REFERENCE, ' ');

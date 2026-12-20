@@ -232,11 +232,13 @@ describe('createTimerDriver', () => {
 				store
 			} = await buildHarness();
 			driver.selectMode('session');
-			driver.start({ baselines: buildBaselines(100, { '110': 600 }), path: 'Drafts/Draft.md' });
+			driver.start({ baselines: buildBaselines(100, { '11000': 600 }), path: 'Drafts/Draft.md' });
 			environment.notes.set('Drafts/Draft.md', buildSnapshot(640, { include: {
 				includeCodeBlocks: true,
+				includeComments: false,
 				includeEmbeds: false,
-				includeFootnotes: true
+				includeFootnotes: true,
+				includeInlineCode: false
 			} }));
 
 			driver.endSession('Drafts/Draft.md');

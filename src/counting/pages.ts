@@ -1,4 +1,6 @@
-/** @file Estimates a page count from a word or character count. Imports nothing from Obsidian. */
+/** @file Estimates a page count from a word or character count.
+ * Imports nothing from Obsidian.
+ */
 
 /**
  * Estimates how many pages an amount of words or characters fills.

@@ -42,34 +42,35 @@ function note(text: string, headingOverride: string | null = null): NoteText {
 }
 
 describe('choiceKey', () => {
-	it('names the choice in the order code blocks, footnotes, embeds', () => {
+	it('names the choice in the order code blocks, footnotes, embeds, inline code, comments', () => {
 		const options = {
 			includeCodeBlocks: true,
+			includeComments: true,
 			includeEmbeds: true,
-			includeFootnotes: false
+			includeFootnotes: false,
+			includeInlineCode: false
 		};
 
 		const key = choiceKey(options);
 
-		expect(key).toBe('101');
+		expect(key).toBe('10101');
 	});
 });
 
 describe('countChoices', () => {
-	it('counts the region once for each of the eight choices', () => {
-		const result = countChoices(note(TEXT), buildSettings());
+	it('counts the region once for each of the 32 choices', () => {
+		const text = `${ TEXT }\n\n\`twelve\`\n\n%% thirteen fourteen %%`;
 
-		const words = Object.fromEntries(Object.entries(result).map(([key, counts]) => [key, counts?.words]));
-		expect(words).toEqual({
-			'000': 6,
-			'001': 8,
-			'010': 9,
-			'011': 11,
-			'100': 11,
-			'101': 13,
-			'110': 14,
-			'111': 16
-		});
+		const result = countChoices(note(text), buildSettings());
+
+		expect(Object.keys(result)).toHaveLength(32);
+		expect(result['00000']?.words).toBe(6);
+		expect(result['10000']?.words).toBe(11);
+		expect(result['01000']?.words).toBe(9);
+		expect(result['00100']?.words).toBe(8);
+		expect(result['00010']?.words).toBe(7);
+		expect(result['00001']?.words).toBe(8);
+		expect(result['11111']?.words).toBe(19);
 	});
 
 	it('ignores the include settings it is given', () => {
@@ -84,7 +85,7 @@ describe('countChoices', () => {
 
 		const result = countChoices(note(text), buildSettings({ heading: 'Two' }));
 
-		expect(result['010']?.words).toBe(1);
+		expect(result['01000']?.words).toBe(1);
 	});
 
 	it('counts under the note\'s own heading in place of the setting', () => {
@@ -92,12 +93,12 @@ describe('countChoices', () => {
 
 		const result = countChoices(note(text, 'One'), buildSettings({ heading: 'Two' }));
 
-		expect(result['010']?.words).toBe(2);
+		expect(result['01000']?.words).toBe(2);
 	});
 
 	it('gives null for every choice when the region is missing', () => {
 		const result = countChoices(note('# One\nalpha'), buildSettings({ heading: 'Missing' }));
 
-		expect(Object.values(result)).toEqual(Array(8).fill(null));
+		expect(Object.values(result)).toEqual(Array(32).fill(null));
 	});
 });

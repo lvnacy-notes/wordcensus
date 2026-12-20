@@ -7,7 +7,8 @@ import {
 import {
 	buildSummary,
 	estimateCountPages,
-	formatAmount
+	formatAmount,
+	formatCharacters
 } from './summary';
 import { buildNoteCount, buildSettings } from '../test/fakes';
 import type { NoteCount } from '../types';
@@ -184,5 +185,92 @@ describe('estimateCountPages', () => {
 describe('formatAmount', () => {
 	it('shows a dash, in the plural, for an unavailable total', () => {
 		expect(formatAmount(null, 'page')).toBe('— pages');
+	});
+});
+
+describe('formatAmount and a selection', () => {
+	it('writes the selected part against the total, in the plural of the total', () => {
+		expect(formatAmount(
+			142,
+			'word',
+			12
+		)).toBe('12 of 142 words');
+		expect(formatAmount(
+			1,
+			'word',
+			1
+		)).toBe('1 of 1 word');
+	});
+});
+
+describe('formatCharacters and a selection', () => {
+	it('writes the selected part against the total, saying what the characters include', () => {
+		const display = buildSettings({ includeSpacesInCharacterCount: true });
+
+		expect(formatCharacters(
+			812,
+			display,
+			85
+		)).toBe('85 of 812 characters with spaces');
+	});
+});
+
+describe('buildSummary and a selection', () => {
+	const region = buildCount({
+		characters: 812,
+		charactersFormatted: 900,
+		charactersFormattedNoSpaces: 800,
+		charactersNoSpaces: 700,
+		words: 142
+	});
+	const selection = {
+		characters: 85,
+		charactersFormatted: 95,
+		charactersFormattedNoSpaces: 80,
+		charactersNoSpaces: 70,
+		words: 12
+	};
+
+	it('shows the selected words against the region\'s', () => {
+		const summary = buildSummary(
+			region,
+			DISPLAY,
+			selection
+		);
+
+		expect(summary.headline).toBe('12 of 142 words');
+	});
+
+	it('shows the selected characters by the spaces and formatting chosen, when characters are on', () => {
+		const display = buildSettings({ includeSpacesInCharacterCount: true, showCharacters: true });
+
+		const summary = buildSummary(
+			region,
+			display,
+			selection
+		);
+
+		expect(summary.headline).toBe('12 of 142 words · 85 of 812 characters with spaces');
+	});
+
+	it('leaves the pages on the region', () => {
+		const display = buildSettings({ showPages: true, wordsPerPage: 100 });
+		const whole = buildSummary(region, display);
+
+		const summary = buildSummary(
+			region,
+			display,
+			selection
+		);
+
+		expect(summary.headline).toBe(whole.headline.replace('142 words', '12 of 142 words'));
+	});
+
+	it('shows the region count alone when there is no selection', () => {
+		expect(buildSummary(
+			region,
+			DISPLAY,
+			null
+		).headline).toBe('142 words');
 	});
 });

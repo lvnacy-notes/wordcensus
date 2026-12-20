@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "feature specs/temp.md",
+                "file": "feature specs/Word Census v1.1 Implementation.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "temp"
+              "title": "Word Census v1.1 Implementation"
             }
           },
           {
@@ -197,7 +197,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300
+    "width": 300,
+    "collapsed": true
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -213,22 +214,33 @@
   },
   "active": "ef96868558bed224",
   "lastOpenFiles": [
-    "dist/styles.css",
     "dist/manifest.json",
     "dist/main.js",
+    "dist/styles.css",
+    "feature specs/types Remediation.md",
+    "src/commands/add-region-end.ts",
+    "src/commands/add-region-start.ts",
+    "feature specs/temp.md",
+    "feature specs/TODO.md",
     "dist",
-    "temp.ts",
+    "src/selection/selection-state.test.ts",
+    "src/selection/selection-model.test.ts",
+    "wordcensus-part3-tests/src/status-bar/status-bar-model.test.ts",
+    "wordcensus-part3-tests/src/selection/selection-model.test.ts",
+    "wordcensus-part3-tests/docs/TESTING.md",
+    "wordcensus-part3-only/docs/TESTING.md",
+    "wordcensus-part3-only/docs/SPEC.md",
+    "wordcensus-part3-only/README.md",
+    "wordcensus-part2-only/docs/TESTING.md",
+    "wordcensus-part2-only/docs/SPEC.md",
+    "wordcensus-part2-only/README.md",
+    "wordcensus-step8-part1/docs/TESTING.md",
+    "wordcensus-step8-part1/docs/SPEC.md",
+    "wordcensus-step8-part1/README.md",
     "README.md",
     "feature specs/Word Census v1.1 Implementation.md",
     "feature specs/Word Census Branch Port Map.md",
-    "feature specs/temp.md",
     "feature specs/Word Census v1.1 Handoff.md",
-    "src/commands/toggle-whitespace.ts",
-    "src/obsidian/editor-extension.test.ts",
-    "src/obsidian/editor-extension.ts",
-    "src/types/whitespace.ts",
-    "src/whitespace/whitespace-model.ts",
-    "src/whitespace/whitespace-model.test.ts",
     "temp.md",
     "Word Census Step 6/docs/TESTING.md",
     "Word Census Step 6/docs/SPEC.md",
@@ -237,8 +249,6 @@
     "docs/Word Census v1.1-2 Implementation.md",
     "docs/Word Census v1.1-2 SPEC.md",
     "docs/Word Census v1.1 SPEC.md",
-    "docs/Code Style Guide.md",
-    "docs/SPEC.md",
     "docs/graphics/word-census-github.jpg",
     "docs/graphics/word-census-emblem.png",
     "docs/images/word-census-github.jpg",
@@ -246,7 +256,6 @@
     "docs/word-census-github.jpg",
     "docs/word-census-emblem.png",
     "word-census-emblem.png",
-    "word-census-github.jpg",
-    "test.md"
+    "word-census-github.jpg"
   ]
 }
