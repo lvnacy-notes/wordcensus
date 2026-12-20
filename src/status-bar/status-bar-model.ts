@@ -1,4 +1,7 @@
-/** @file Pure builder of the status bar item's text and tooltip from a note's count. */
+/**
+ * @file Pure builder of the status bar item's text and tooltip from a note's
+ * count.
+ */
 import { buildSummary } from '../counting/summary';
 import type {
 	DisplayOptions,

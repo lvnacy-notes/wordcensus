@@ -1,14 +1,15 @@
 /** @file Wiring that registers the plugin's features with Obsidian. */
-
 import {
 	Notice,
 	Platform,
 	type Plugin
 } from 'obsidian';
-import { buildInvokeCommand as buildOpenPanelCommand } from './commands/open-panel';
-import { buildEndCommand } from './commands/add-region-end';
-import { buildStartCommand } from './commands/add-region-start';
-import { buildInvokeCommand as buildToggleWhitespaceCommand } from './commands/toggle-whitespace';
+import {
+	buildEndCommand,
+	buildOpenPanelCommand,
+	buildStartCommand,
+	buildToggleWhitespaceCommand
+} from './commands';
 import { buildEditorExtension } from './obsidian/editor-extension';
 import { readBaselines, readNote } from './obsidian/note-source';
 import { buildProcessor } from './obsidian/processor';
@@ -22,6 +23,7 @@ import { createSelectionState } from './selection/selection-state';
 import { createStore } from './settings/store';
 import { createSessionTracker } from './timer/session-tracker';
 import { createTimerDriver } from './timer/timer-driver';
+import { createNoteWatcher } from './watcher/note-watcher';
 import {
 	BLOCK_LANGUAGE,
 	VIEW_TYPE,
@@ -37,13 +39,12 @@ import {
 	type Store,
 	type TimerDriver
 } from './types';
-import { createNoteWatcher } from './watcher/note-watcher';
-
-/** Counts the note at a path, or the active note when omitted. */
-type ReadNote = (path?: string) => Promise<NoteInfo | null>;
 
 /** Counts the note at a path every way, as a session needs at its start. */
 type ReadBaselines = (path: string) => Promise<SessionBaselines | null>;
+
+/** Counts the note at a path, or the active note when omitted. */
+type ReadNote = (path?: string) => Promise<NoteInfo | null>;
 
 /**
  * Lists the path of the session's note for a watcher.

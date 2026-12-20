@@ -1,4 +1,7 @@
-/** @file Pure rules for whitespace reveal: which glyph a character gets and where glyphs are drawn. */
+/**
+ * @file Pure rules for whitespace reveal: which glyph a character gets and
+ * where glyphs are drawn.
+ */
 import { findBlockHeading, findBlockSettings } from '../block/block-model';
 import { effectiveHeading } from '../counting/note-count';
 import { extractRegion } from '../counting/region';

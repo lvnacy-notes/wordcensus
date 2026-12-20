@@ -1,4 +1,7 @@
-/** @file The active editor's selection, held in one place for the panel, the status bar and blocks to follow. */
+/**
+ * @file The active editor's selection, held in one place for the panel, the
+ * status bar and blocks to follow.
+ */
 import type {
 	NoteSelection,
 	SelectionHandler,

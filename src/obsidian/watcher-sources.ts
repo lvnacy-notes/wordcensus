@@ -1,5 +1,4 @@
-/** Connects Obsidian's workspace, vault, and metadata events to the shared note watcher. */
-
+/** @file Connects Obsidian's workspace, vault, and metadata events to the shared note watcher. */
 import { debounce, type App } from 'obsidian';
 import type { Store, WatcherSources } from '../types';
 

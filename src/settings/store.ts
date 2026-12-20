@@ -1,9 +1,8 @@
 /**
- * Holds the plugin's current settings and timer, and loads and saves them
- * through the persistence and clock it is given. Imports nothing from
+ * @file Holds the plugin's current settings and timer, and loads and saves
+ * them through the persistence and clock it is given. Imports nothing from
  * Obsidian.
  */
-
 import {
 	buildSaveData,
 	normalizeSettings,

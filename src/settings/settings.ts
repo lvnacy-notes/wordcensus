@@ -1,12 +1,13 @@
-/** @file Pure defaults, normalization and saved form of the settings and timer. */
-
+/**
+ * @file Pure defaults, normalization and saved form of the settings and timer.
+ */
+import { isRecord } from '../guards';
 import {
 	createTimer,
 	freezeTimer,
 	restoreTimer,
 	setCountdownDuration
 } from '../timer/timer';
-import { isRecord } from '../guards';
 import {
 	DEFAULT_SETTINGS,
 	MAX_COUNTDOWN_MINUTES,

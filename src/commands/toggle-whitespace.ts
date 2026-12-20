@@ -8,7 +8,7 @@ import type { Store } from '../types';
  * @param store - The settings store.
  * @returns The `toggle-whitespace-reveal` command definition.
  */
-export function buildInvokeCommand(store: Store): Command {
+export function buildToggleWhitespaceCommand(store: Store): Command {
 	return {
 		callback: () => {
 			void store.updateSettings({ revealWhitespace: !store.settings.revealWhitespace });

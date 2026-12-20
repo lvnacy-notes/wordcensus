@@ -1,5 +1,5 @@
 import type { App, Command } from 'obsidian';
-import { activateView } from '../obsidian/activateView';
+import { activateView } from '../obsidian/activate-view';
 
 /**
  * Builds the command that reveals the word count panel in the right sidebar.
@@ -7,7 +7,7 @@ import { activateView } from '../obsidian/activateView';
  * @param app - The Obsidian application instance.
  * @returns The `open-panel` command definition.
  */
-export function buildInvokeCommand(app: App): Command {
+export function buildOpenPanelCommand(app: App): Command {
 	return {
 		callback: () => {
 			void activateView(app);

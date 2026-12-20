@@ -62,6 +62,23 @@ function buildSpan(
 }
 
 /**
+ * Finds where the line holding a position ends.
+ *
+ * @param source - The note text.
+ * @param at - A position on the line.
+ * @param end - Where the stretch being read ends.
+ * @returns The offset of the newline, or `end` when the line runs past it.
+ */
+function lineEndFrom(
+	source: string,
+	at: number,
+	end: number
+): number {
+	const newline = source.indexOf('\n', at);
+	return newline < 0 || newline > end ? end : newline;
+}
+
+/**
  * Reads the comment that opens at a position. An unterminated one runs to the
  * end of the text.
  *
@@ -176,23 +193,6 @@ function readInline(
 			at,
 			at + marker[0].length
 		);
-}
-
-/**
- * Finds where the line holding a position ends.
- *
- * @param source - The note text.
- * @param at - A position on the line.
- * @param end - Where the stretch being read ends.
- * @returns The offset of the newline, or `end` when the line runs past it.
- */
-function lineEndFrom(
-	source: string,
-	at: number,
-	end: number
-): number {
-	const newline = source.indexOf('\n', at);
-	return newline < 0 || newline > end ? end : newline;
 }
 
 /**

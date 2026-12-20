@@ -1,4 +1,7 @@
-/** @file Controller that keeps the status bar item showing the active note's count. */
+/**
+ * @file Controller that keeps the status bar item showing the active note's
+ * count.
+ */
 import { buildStatusContent } from './status-bar-model';
 import type { StatusBarController, StatusBarControllerDeps } from '../types';
 

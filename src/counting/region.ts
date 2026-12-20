@@ -73,6 +73,19 @@ function cleanHeadingText(raw: string): string {
 }
 
 /**
+ * Lists the frontmatter, fences and inline code among a note's spans, including
+ * those inside comments.
+ *
+ * @param spans - The spans.
+ * @returns The ones that hold no markers or headings.
+ */
+function codeSpans(spans: readonly NoteSpan[]): NoteSpan[] {
+	return spans.flatMap((span) => span.kind === 'code' || span.kind === 'fence' || span.kind === 'frontmatter'
+		? [span]
+		: codeSpans(span.children));
+}
+
+/**
  * Counts the sentinel markers that bound a region, leaving out a stray end
  * marker and a start inside an open region.
  *
@@ -263,19 +276,6 @@ function findSentinelSpans(source: string): SentinelSpan[] {
 		spans.push({ end: null, start: openAt });
 	}
 	return spans;
-}
-
-/**
- * Lists the frontmatter, fences and inline code among a note's spans, including
- * those inside comments.
- *
- * @param spans - The spans.
- * @returns The ones that hold no markers or headings.
- */
-function codeSpans(spans: readonly NoteSpan[]): NoteSpan[] {
-	return spans.flatMap((span) => span.kind === 'code' || span.kind === 'fence' || span.kind === 'frontmatter'
-		? [span]
-		: codeSpans(span.children));
 }
 
 /**

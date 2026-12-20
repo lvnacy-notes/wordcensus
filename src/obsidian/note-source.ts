@@ -1,6 +1,6 @@
 /**
- * @file Reads notes from the vault: their text, properties, and counts. Watching for
- * changes is in `watcher-sources.ts`.
+ * @file Reads notes from the vault: their text, properties, and counts.
+ * Watching for changes is in `watcher-sources.ts`.
  */
 import {
 	MarkdownView,
@@ -28,32 +28,6 @@ const HEADING_PROPERTY = 'word-count-heading';
 /******************************************************************************
  * Functions
 ******************************************************************************/
-
-/**
- * Counts the region of the note at `path`, or of the active note when `path`
- * is omitted.
- *
- * @param app - The Obsidian application instance.
- * @param store - The settings store supplying the counting options.
- * @param path - The note's vault path; omit for the active note.
- * @param selection - The active editor's selection, counted when it is in the note.
- * @returns The note's count, path, and title, or `null` when there is no such Markdown note.
- */
-export async function readNote(
-	app: App,
-	store: Store,
-	path?: string,
-	selection: NoteSelection | null = null
-): Promise<NoteInfo | null> {
-	const note = await readNoteText(app, path);
-	return note === null
-		? null
-		: describeNote(
-			note,
-			store.settings,
-			selection
-		);
-}
 
 /**
  * Counts the region of the note at `path` once for each choice of what to
@@ -85,6 +59,34 @@ export async function readBaselines(
 export function readHeadingProperty(app: App, file: TFile): string | null {
 	const value: unknown = app.metadataCache.getFileCache(file)?.frontmatter?.[HEADING_PROPERTY];
 	return typeof value === 'string' ? value : null;
+}
+
+/**
+ * Counts the region of the note at `path`, or of the active note when `path`
+ * is omitted.
+ *
+ * @param app - The Obsidian application instance.
+ * @param store - The settings store supplying the counting options.
+ * @param path - The note's vault path; omit for the active note.
+ * @param selection - The active editor's selection, counted when it is in the
+ * note.
+ * @returns The note's count, path, and title, or `null` when there is no such
+ * Markdown note.
+ */
+export async function readNote(
+	app: App,
+	store: Store,
+	path?: string,
+	selection: NoteSelection | null = null
+): Promise<NoteInfo | null> {
+	const note = await readNoteText(app, path);
+	return note === null
+		? null
+		: describeNote(
+			note,
+			store.settings,
+			selection
+		);
 }
 
 /**
