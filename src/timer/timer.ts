@@ -1,7 +1,7 @@
 /**
- * @file Pure timer state machine; imports nothing from Obsidian and has no clock of
- * its own. Every function that needs the time takes `now`, in milliseconds as
- * from `Date.now()`.
+ * @file Pure timer state machine; imports nothing from Obsidian and has no
+ * clock of its own. Every function that needs the time takes `now`, in
+ * milliseconds as from `Date.now()`.
  *
  * Elapsed time is computed from timestamps, never by counting ticks.
  *
@@ -359,29 +359,6 @@ export function resetTimer(state: TimerState): TimerState {
 }
 
 /**
- * Restores a session binding from saved data.
- *
- * @param value - The saved binding, of any shape.
- * @returns The binding, or `null` when its path or word baseline is invalid. Invalid character baselines are left out.
- */
-function restoreBinding(value: unknown): SessionBinding | null {
-	if (!isRecord(value)) {
-		return null;
-	}
-	const { baselineWords, path } = value;
-	if (typeof path !== 'string' || path === '') {
-		return null;
-	}
-	const baselines = restoreBaselines(value.baselines);
-	if (baselines !== null) {
-		return { baselines, path };
-	}
-	return baselineWords === null || isCount(baselineWords)
-		? { baselineWords, path }
-		: null;
-}
-
-/**
  * Restores a session's baselines from saved data.
  *
  * @param value - The saved baselines, of any shape.
@@ -402,6 +379,29 @@ function restoreBaselines(value: unknown): SessionBaselines | null {
 		baselines[key] = counts;
 	}
 	return baselines;
+}
+
+/**
+ * Restores a session binding from saved data.
+ *
+ * @param value - The saved binding, of any shape.
+ * @returns The binding, or `null` when its path or word baseline is invalid. Invalid character baselines are left out.
+ */
+function restoreBinding(value: unknown): SessionBinding | null {
+	if (!isRecord(value)) {
+		return null;
+	}
+	const { baselineWords, path } = value;
+	if (typeof path !== 'string' || path === '') {
+		return null;
+	}
+	const baselines = restoreBaselines(value.baselines);
+	if (baselines !== null) {
+		return { baselines, path };
+	}
+	return baselineWords === null || isCount(baselineWords)
+		? { baselineWords, path }
+		: null;
 }
 
 /**
@@ -435,20 +435,6 @@ function restoreCharacters(value: unknown): CharacterCounts | null {
 }
 
 /**
- * Restores a region's figures from saved data.
- *
- * @param value - The saved figures, of any shape.
- * @returns The words and the four character figures, or `null` unless every one is valid.
- */
-function restoreCounts(value: unknown): TextCounts | null {
-	const characters = restoreCharacters(value);
-	if (characters === null || !isRecord(value) || !isCount(value.words)) {
-		return null;
-	}
-	return { ...characters, words: value.words };
-}
-
-/**
  * Restores a countdown from saved data, paused, with its duration clamped and
  * its accumulated time capped at the duration.
  *
@@ -464,6 +450,20 @@ function restoreCountdown(value: unknown): CountdownRun {
 		accumulatedMs: Math.min(run.accumulatedMs, durationMs),
 		durationMs
 	};
+}
+
+/**
+ * Restores a region's figures from saved data.
+ *
+ * @param value - The saved figures, of any shape.
+ * @returns The words and the four character figures, or `null` unless every one is valid.
+ */
+function restoreCounts(value: unknown): TextCounts | null {
+	const characters = restoreCharacters(value);
+	if (characters === null || !isRecord(value) || !isCount(value.words)) {
+		return null;
+	}
+	return { ...characters, words: value.words };
 }
 
 /**
@@ -557,22 +557,6 @@ export function selectedRun(state: TimerState): Run {
 		case 'session':
 			return state.session;
 	}
-}
-
-/**
- * Gets the word baseline of a session for one choice of what to include.
- *
- * @param binding - The session's binding, or `null` when it has none.
- * @param options - The counting options in effect.
- * @returns The words in the region at the start counted with `options`.
- */
-function wordBaseline(binding: SessionBinding | null, options: CountOptions): number | null {
-	if (binding === null) {
-		return null;
-	}
-	return binding.baselines === undefined
-		? binding.baselineWords ?? null
-		: binding.baselines[choiceKey(options)]?.words ?? null;
 }
 
 /**
@@ -694,4 +678,20 @@ export function tickTimer(state: TimerState, now: number): TimerState {
 		accumulatedMs: countdown.durationMs,
 		startedAt: null
 	}};
+}
+
+/**
+ * Gets the word baseline of a session for one choice of what to include.
+ *
+ * @param binding - The session's binding, or `null` when it has none.
+ * @param options - The counting options in effect.
+ * @returns The words in the region at the start counted with `options`.
+ */
+function wordBaseline(binding: SessionBinding | null, options: CountOptions): number | null {
+	if (binding === null) {
+		return null;
+	}
+	return binding.baselines === undefined
+		? binding.baselineWords ?? null
+		: binding.baselines[choiceKey(options)]?.words ?? null;
 }

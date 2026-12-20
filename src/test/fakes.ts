@@ -1,4 +1,7 @@
-/** @file Shared test support: settings, count and note factories, malformed fixtures, and fake persistence and environment. */
+/**
+ * @file Shared test support: settings, count and note factories, malformed
+ * fixtures, and fake persistence and environment.
+ */
 import { choiceKey } from '../counting/choices';
 import {
 	DEFAULT_SETTINGS,
@@ -14,7 +17,8 @@ import {
 import type { FakeEnvironment, FakePersistence } from './test-types';
 
 /**
- * Builds a session's baselines, with the same figures under every choice of what to include unless overridden.
+ * Builds a session's baselines, with the same figures under every choice of
+ * what to include unless overridden.
  *
  * @param words - The words under every choice, or `null` for a region missing at the start.
  * @param overrides - Words for particular choices, keyed as `choiceKey` gives them.

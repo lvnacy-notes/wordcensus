@@ -2,23 +2,26 @@
  * @file Keeps the latest figures of the session's note in memory, whether or not
  * anything shows them. Note access and change notices are passed in.
  */
-
-import { snapshotOf } from '../counting/note-count';
 import { createLastCounts } from './last-counts';
+import { snapshotOf } from '../counting/note-count';
 import type { SessionTracker, SessionTrackerDeps } from '../types';
 
 /**
  * Creates the tracker. Call `begin` to start following changes, and `sync`
  * after every change to the timer.
  *
- * @param deps - Note access, the store holding the timer, and the note-change subscription.
+ * @param deps - Note access, the store holding the timer, and the note-change
+ * subscription.
  * @returns The tracker.
  */
 export function createSessionTracker(deps: SessionTrackerDeps): SessionTracker {
 	const counts = createLastCounts();
 	let followed: string | null = null;
 	let latest = 0;
-	/** False until the session's note has been read, so figures read for one session never serve the next. */
+	/**
+	 * False until the session's note has been read, so figures read for one
+	 * session never serve the next.
+	 */
 	let held = false;
 	let release: (() => void) | null = null;
 
@@ -29,7 +32,10 @@ export function createSessionTracker(deps: SessionTrackerDeps): SessionTracker {
 	 */
 	const target = (): string | null => deps.store.timer.session.binding?.path ?? null;
 
-	/** Reads the session's note and remembers its figures; a read overtaken by a later one is dropped. */
+	/**
+	 * Reads the session's note and remembers its figures; a read overtaken by
+	 * a later one is dropped.
+	 */
 	const refresh = async (): Promise<void> => {
 		followed = target();
 		latest += 1;

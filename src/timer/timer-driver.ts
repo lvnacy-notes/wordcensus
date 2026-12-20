@@ -6,7 +6,6 @@
  * the clock, foreground and background detection, and notices are passed in;
  * it imports nothing from Obsidian.
  */
-
 import {
 	endSession,
 	isRunning,
@@ -51,7 +50,8 @@ const TICK_MS = 1000;
  * saving, and `end` to stop and drop all listeners.
  *
  * @param store - The store holding the timer.
- * @param environment - Scheduling, the clock, foreground and background hooks, and notices.
+ * @param environment - Scheduling, the clock, foreground and background hooks,
+ * and notices.
  * @returns The timer driver.
  */
 export function createTimerDriver(store: Store, environment: DriverEnvironment): TimerDriver {

@@ -1,4 +1,7 @@
-/** @file The CodeMirror plugin value that draws whitespace glyphs in one editor. */
+/**
+ * @file The CodeMirror plugin value that draws whitespace glyphs in one
+ * editor.
+ */
 import { RangeSetBuilder, type Text } from '@codemirror/state';
 import {
 	Decoration,
@@ -55,10 +58,10 @@ interface Analyzed {
 ******************************************************************************/
 
 /**
- * Draws a glyph for each whitespace character in the visible part of one editor,
- * by the values in effect for its note. In the editor of a table cell, the note
- * is the host editor's, the whole cell is drawn or not by where the table sits,
- * and no line break is drawn.
+ * Draws a glyph for each whitespace character in the visible part of one
+ * editor, by the values in effect for its note. In the editor of a table cell,
+ * the note is the host editor's, the whole cell is drawn or not by where the
+ * table sits, and no line break is drawn.
  */
 export class WhitespaceHighlighter implements PluginValue {
 	decorations: DecorationSet = Decoration.none;
@@ -235,7 +238,8 @@ function buildMarks(glyph: string, classes: string): readonly Decoration[] {
 }
 
 /**
- * Gets the drawn ranges of a table cell, which is drawn as a whole or not at all.
+ * Gets the drawn ranges of a table cell, which is drawn as a whole or not at
+ * all.
  *
  * @param drawn - Whether the cell is drawn.
  * @param length - The length of the cell's text.

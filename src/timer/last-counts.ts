@@ -3,7 +3,6 @@
  * are still known when the note can no longer be read. Imports nothing from
  * Obsidian.
  */
-
 import { isWithin } from '../paths';
 import type { LastCounts, RegionSnapshot } from '../types';
 

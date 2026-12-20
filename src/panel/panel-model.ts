@@ -1,5 +1,6 @@
 /** @file Pure builder of everything the sidebar panel shows, from the timer and the active and session notes. */
 import { buildSummary } from '../counting/summary';
+import { fileTitle } from '../paths';
 import {
 	elapsedMs,
 	formatDuration,
@@ -9,7 +10,6 @@ import {
 	selectedRun,
 	sessionStats
 } from '../timer/timer';
-import { fileTitle } from '../paths';
 import {
 	MINUTE_MS,
 	type ClockModel,
@@ -33,16 +33,6 @@ type BaseModel = Pick<PanelModel, 'mode' | 'running' | 'summary'>;
 ******************************************************************************/
 
 /**
- * Gets what to show for the session's note when its count is unavailable.
- *
- * @param binding - The session's note binding, or `null` for a session with none.
- * @returns The file name from the binding's path, or "Not bound".
- */
-function boundNoteName(binding: SessionBinding | null): string {
-	return binding === null ? 'Not bound' : fileTitle(binding.path);
-}
-
-/**
  * Builds the model for countdown mode: time remaining, a wedge for the
  * fraction left, and a duration that can be edited while stopped.
  *
@@ -63,6 +53,16 @@ function buildCountdownModel(base: BaseModel, input: PanelInput): PanelModel {
 		rows: [{ label: 'Remaining', value: formatDuration(remaining, 'ceil') }, { label: 'Duration', value: formatDuration(countdown.durationMs) }],
 		startDisabled: isCountdownFinished(countdown)
 	};
+}
+
+/**
+ * Gets what to show for the session's note when its count is unavailable.
+ *
+ * @param binding - The session's note binding, or `null` for a session with none.
+ * @returns The file name from the binding's path, or "Not bound".
+ */
+function boundNoteName(binding: SessionBinding | null): string {
+	return binding === null ? 'Not bound' : fileTitle(binding.path);
 }
 
 /**
